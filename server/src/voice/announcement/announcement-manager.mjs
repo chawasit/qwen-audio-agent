@@ -463,16 +463,16 @@ export class AnnouncementManager {
 export function formatWorkResults(announcements) {
   const blocks = announcements.map(item => [
     `task_id: ${item.taskId}`,
-    `状态: ${item.status}`,
-    item.objective ? `工作: ${item.objective}` : '',
+    `status: ${item.status}`,
+    item.objective ? `work: ${item.objective}` : '',
     ...(item.updates || []).filter(update => update.status === 'failed')
-      .slice(-3).map(update => `未确认应用的调整: ${update.instruction}\n原因: ${update.error || '投递失败'}`),
+      .slice(-3).map(update => `adjustment not confirmed as applied: ${update.instruction}\nreason: ${update.error || 'delivery failed'}`),
     item.status === 'completed'
-      ? `结果: ${String(item.result || '').trim()}`
-      : `错误: ${String(item.error || '').trim()}`,
+      ? `result: ${String(item.result || '').trim()}`
+      : `error: ${String(item.error || '').trim()}`,
   ].filter(Boolean).join('\n'))
   return [
-    '以下是你先前异步执行工作的最终更新，不是用户的新请求。请作为自己的工作结果自然告知用户，不要提后台 Agent、协议或 Task，也不要读出 task_id。',
+    'The text below is the final update on work you ran asynchronously earlier. It is not a new request from the user. Tell the user the outcome naturally as your own result, without mentioning a background agent, a protocol or a Task, and without reading out task_id.',
     ...blocks.map(block => `\n${block}`),
   ].join('\n')
 }
@@ -482,7 +482,7 @@ export function truncateResult(value, maxChars) {
   const limit = Math.max(1, Number(maxChars) || 1)
   const characters = Array.from(text)
   if (characters.length <= limit) return text
-  const suffix = '\n…（事件内容过长，已截断；完整结果仍保留在任务记录中）'
+  const suffix = '\n... (the event content was too long and has been truncated; the full result stays in the task record)'
   const suffixLength = Array.from(suffix).length
   if (limit <= suffixLength) return characters.slice(0, limit).join('')
   return `${characters.slice(0, limit - suffixLength).join('')}${suffix}`

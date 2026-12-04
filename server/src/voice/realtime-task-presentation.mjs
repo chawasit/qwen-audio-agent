@@ -50,7 +50,7 @@ export function createRealtimeTaskPresentation({
           onDelivered,
           onLeaseRenew,
           onRelease,
-          onError: error => onError(`后台结果暂时无法播报，正在自动重试：${error.message}`),
+          onError: error => onError(`The background result could not be announced right now. Retrying automatically: ${error.message}`),
         },
         progressOptions: {
           getFrontend,
@@ -111,8 +111,8 @@ export function createRealtimeTaskPresentation({
         if (announced && getState().ready) {
           frontend.appendUserInputContext([{
             type: 'text',
-            text: '（系统提示：刚才的后台权限请求已处理完毕，任务继续执行；'
-              + '无需再询问或回应该请求。）',
+            text: '(System note: the background permission request just now was resolved and the task carries on. '
+              + 'There is no need to ask about it or answer it again.)',
           }]).catch(() => {})
         }
         frontend?.cancelResponses((context, origin) => (
@@ -127,8 +127,8 @@ export function createRealtimeTaskPresentation({
     },
     reportRequestError(kind, error) {
       onError(kind === 'permission'
-        ? `暂时无法询问权限：${error.message}`
-        : `暂时无法转达后台问题：${error.message}`)
+        ? `The permission question could not be asked right now: ${error.message}`
+        : `The background question could not be passed on right now: ${error.message}`)
     },
   }
 }

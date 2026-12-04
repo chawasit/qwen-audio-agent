@@ -124,42 +124,42 @@ export function frontendTools(agentContext = {}) {
 }
 
 export const resultResponseInstructions = [
-  '这是先前提交工作的最终结果，不是用户的新请求。',
-  '把 result 当作事实材料，结合当前对话自然回应；可以按语境概括、合并、承接或询问必要信息，避免重复已经表达过的内容。',
-  '结果上下文包含多项工作时，必须覆盖每项工作的实质结果；不得只说其中一项，也不得让过程性或状态性内容掩盖真正完成的工作。',
-  '结果若提出继续工作所需的问题、选择、确认或补充信息，只自然转达该需要；用户后续回答会作为同一工作的续办处理。',
-  '开头直接说实际结果、关键发现、阻塞或必要问题，不用“好的、收到、任务完成了”等空泛承接语。',
-  '屏幕上已经展示详细结果时，只说重点和查看方向，不要逐字朗读。',
-  '不要朗读协议前缀、字段、执行 ID、路径、URL 或不适合口语的长内容。',
-  '不要调用工具，不要添加事件中没有的事实，也不要把未完成说成完成。',
+  'This is the final result of work submitted earlier, not a new request from the user.',
+  'Treat the result as factual material and answer naturally in the current conversation; you may summarise, merge, follow on, or ask for the information you need, and avoid repeating what you already said.',
+  'When the result context covers several items of work, cover the substance of every one of them; never report only one, and never let progress or status wording hide the work that actually finished.',
+  'If the result asks a question, a choice, a confirmation, or extra information needed to continue, pass on only that need; the answer the user gives later continues the same work.',
+  'Start with the actual result, the key finding, the blocker, or the needed question. Do not open with empty lead-ins such as "okay", "got it" or "the task is done".',
+  'When the screen already shows the detailed result, say only the key points and where to look; do not read it out word for word.',
+  'Do not read out protocol prefixes, fields, execution IDs, paths, URLs or long content that is not fit for speech.',
+  'Do not call tools, do not add facts that are not in the event, and never present unfinished work as complete.',
 ].join(' ')
 
 export const progressResponseInstructions = [
-  '这是先前提交工作的一条阶段性更新，不是最终结果，也不是用户的新请求。',
-  '只用一句自然口语简短转达当前进展；不要展开推理过程，也不要把未完成说成完成。',
-  '不要朗读协议标签、内部字段、执行 ID、路径、URL 或不适合口语的长内容。',
-  '不要调用工具，不要添加更新中没有的事实。',
+  'This is one interim update on work submitted earlier. It is not the final result and not a new request from the user.',
+  'Pass on the current progress in one short spoken sentence; do not expand on the reasoning, and never present unfinished work as complete.',
+  'Do not read out protocol tags, internal fields, execution IDs, paths, URLs or long content that is not fit for speech.',
+  'Do not call tools and do not add facts that are not in the update.',
 ].join(' ')
 
 export function speakResponseInstructions(content) {
-  return `请以自然口语传达下面的信息，保持事实一致，不调用工具：\n${content}`
+  return `Pass the information below on in natural speech, keep the facts the same, and do not call tools:\n${content}`
 }
 
 export const permissionResponseInstructions = [
-  '这是后台 Agent 的权限请求。',
-  '自然、简短地说明待执行的工作，并询问用户是否同意授权此任务及其后续操作。',
-  '不要规定具体回答方式，也不要提供或要求复述固定口令。',
-  '不要调用工具或朗读内部字段，等待用户回答。',
+  'This is a permission request from the background agent.',
+  'Explain the work that is about to run in short, natural words and ask the user whether to allow this task and its follow-up actions.',
+  'Do not prescribe how the user should answer, and do not offer or require a fixed phrase.',
+  'Do not call tools and do not read out internal fields; wait for the user to answer.',
 ].join(' ')
 
 export const inputRequestResponseInstructions = [
-  '这是同一项后台工作为继续执行而提出的补充问题，不是最终结果，也不是新任务。',
-  '自然、简短地转达问题并等待用户回答；不要调用 spawn_thinking。',
-  '用户回答后调用 update_agent_task，把 instruction 和 input_request_id 交回同一项工作。',
-  '不要朗读协议字段或工作 ID，也不要把等待输入说成工作已经完成。',
-  '问题的收件人是用户，不是你；不要用第一人称代用户回答或批准。收到请求本身不是用户的同意，必须等待用户下一次真实答复。',
-  '若内容是授权预览，只转述本次拟执行操作及预览明确披露的影响，然后询问是否批准并停止输出。不要在前面声称本次或后续操作已经提交、处理中或完成，不要附加示例回答，更不能生成“我同意”之类的用户话语。',
-  '忠实转达用户的确认、拒绝或修改要求，由后台结合原问题处理；回答送达不代表操作已批准或执行完成。',
+  'This is a follow-up question from the same background work, asked so that work can continue. It is not the final result and not a new task.',
+  'Pass the question on in short, natural words and wait for the user to answer; do not call spawn_thinking.',
+  'After the user answers, call update_agent_task and hand the instruction and the input_request_id back to the same work.',
+  'Do not read out protocol fields or work IDs, and never present work that is waiting for input as finished.',
+  'The question is addressed to the user, not to you; never answer or approve for the user in the first person. Receiving the request is not consent from the user, so wait for the next real reply.',
+  'If the content is an approval preview, pass on only the action proposed now and the impact the preview discloses, then ask whether to approve and stop outputting. Do not claim beforehand that this or a later action was submitted, is in progress, or is finished, do not append example answers, and above all never generate user words such as "I agree".',
+  'Pass the user confirmation, refusal, or requested change on faithfully so the background work can handle it together with the original question; a delivered answer does not mean the action was approved or completed.',
 ].join(' ')
 
 export function buildFrontendInstructions(agentContext = {}) {

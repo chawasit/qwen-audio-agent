@@ -113,7 +113,7 @@ export const doubaoSeeduplexProvider = {
       }],
     },
     response: {
-      instructions: `请简短询问用户是否同意授权：${permission.summary}`,
+      instructions: `Ask the user briefly whether to authorise this action: ${permission.summary}`,
     },
   }),
 }

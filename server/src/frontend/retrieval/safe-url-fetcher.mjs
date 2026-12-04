@@ -52,13 +52,13 @@ function publicUrl(value) {
   try {
     url = new URL(String(value || '').trim())
   } catch {
-    throw new UrlFetchError('invalid_url', '网址格式无效。')
+    throw new UrlFetchError('invalid_url', 'The URL format is invalid.')
   }
   if (!['http:', 'https:'].includes(url.protocol)) {
-    throw new UrlFetchError('unsupported_protocol', '只支持 HTTP 或 HTTPS 网址。')
+    throw new UrlFetchError('unsupported_protocol', 'Only HTTP or HTTPS URLs are supported.')
   }
   if (url.username || url.password) {
-    throw new UrlFetchError('url_credentials_forbidden', '网址不能包含登录凭据。')
+    throw new UrlFetchError('url_credentials_forbidden', 'The URL must not carry login credentials.')
   }
   url.hash = ''
   return url
@@ -104,13 +104,13 @@ async function resolvePublicAddress(hostname, { allowPrivateNetwork = false } = 
     ? [{ address: normalizedHostname, family: literalFamily }]
     : await dnsLookup(normalizedHostname, { all: true, verbatim: true })
   if (!addresses.length) {
-    throw new UrlFetchError('host_not_found', '无法解析网址主机。')
+    throw new UrlFetchError('host_not_found', 'The URL host could not be resolved.')
   }
   if (
     !allowPrivateNetwork
     && addresses.some(({ address, family }) => isBlockedAddress(address, family))
   ) {
-    throw new UrlFetchError('private_network_forbidden', '不能访问本机或内网网址。')
+    throw new UrlFetchError('private_network_forbidden', 'This machine and private network addresses cannot be reached.')
   }
   return addresses[0]
 }
@@ -139,7 +139,7 @@ function requestOnce(url, address, {
         if (size > maxBytes) {
           request.destroy(new UrlFetchError(
             'response_too_large',
-            '网页内容超过前台工具的读取上限。',
+            'The web page content exceeds the read limit of the frontend tool.',
           ))
           return
         }
@@ -152,15 +152,15 @@ function requestOnce(url, address, {
       }))
       response.on('aborted', () => reject(new UrlFetchError(
         'response_aborted',
-        '网页连接在读取完成前中断。',
+        'The web connection stopped before the read finished.',
       )))
       response.on('error', reject)
     })
     const timeout = setTimeout(() => request.destroy(
-      new UrlFetchError('fetch_timeout', '读取网页超时。'),
+      new UrlFetchError('fetch_timeout', 'Reading the web page timed out.'),
     ), timeoutMs)
     const abort = () => request.destroy(
-      new UrlFetchError('fetch_aborted', '网页读取已中止。'),
+      new UrlFetchError('fetch_aborted', 'The web page read was aborted.'),
     )
     if (signal?.aborted) abort()
     else signal?.addEventListener('abort', abort, { once: true })
@@ -246,7 +246,7 @@ export class SafeUrlFetcher {
         && response.headers.location
       ) {
         if (redirects === this.maxRedirects) {
-          throw new UrlFetchError('too_many_redirects', '网页重定向次数过多。')
+          throw new UrlFetchError('too_many_redirects', 'The web page redirected too many times.')
         }
         url = publicUrl(new URL(response.headers.location, url).toString())
         continue
@@ -254,7 +254,7 @@ export class SafeUrlFetcher {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw new UrlFetchError(
           'http_error',
-          `网页返回 HTTP ${response.statusCode}。`,
+          `The web page returned HTTP ${response.statusCode}.`,
         )
       }
       const contentType = String(response.headers['content-type'] || 'text/plain')
@@ -264,7 +264,7 @@ export class SafeUrlFetcher {
       if (!SUPPORTED_CONTENT_TYPES.includes(contentType)) {
         throw new UrlFetchError(
           'unsupported_content_type',
-          `暂不支持读取 ${contentType || '未知'} 类型的网页内容。`,
+          `Web content of type ${contentType || 'unknown'} cannot be read yet.`,
         )
       }
       const isHtml = ['text/html', 'application/xhtml+xml'].includes(contentType)
@@ -278,6 +278,6 @@ export class SafeUrlFetcher {
         content,
       }
     }
-    throw new UrlFetchError('too_many_redirects', '网页重定向次数过多。')
+    throw new UrlFetchError('too_many_redirects', 'The web page redirected too many times.')
   }
 }

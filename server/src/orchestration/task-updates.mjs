@@ -7,27 +7,27 @@ function fail(code, message) { throw Object.assign(new Error(message), { code })
 export function updateTask(operations, { taskId, instruction, inputParts = [], submissionKey }, context) {
   const { taskManager: manager, backendRuntime: backend } = operations
   const visible = operations.get(taskId, context)
-  if (!visible) fail('task_not_found', '没有找到指定工作。')
+  if (!visible) fail('task_not_found', 'The requested work was not found.')
   const task = manager.tasks.get(visible.id)
   const text = String(instruction || '').trim()
-  if (!text || text.length > 16_000) fail('invalid_instruction', '调整要求不能为空或超过 16000 字符。')
-  if (!isUserWork(task) || task.kind !== 'work') fail('update_unsupported', '这种工作类型不支持调整。')
+  if (!text || text.length > 16_000) fail('invalid_instruction', 'The adjustment must not be empty or longer than 16000 characters.')
+  if (!isUserWork(task) || task.kind !== 'work') fail('update_unsupported', 'This kind of work cannot be adjusted.')
   if (submissionKey && task.updates?.some(entry => entry.submissionKey === submissionKey)) {
     return { status: 'duplicate', taskId: task.id }
   }
-  if (!backend?.canUpdate?.()) fail('update_unsupported', '当前后台不支持调整已有工作。')
-  if (task.status === 'cancelling') fail('task_cancelling', '这项工作正在取消，请等待结束。')
-  if (task.inputRequest?.status === 'pending') fail('input_response_required', '请先回复或拒绝当前后台追问。')
-  if (task.status === 'finalizing') fail('update_busy', '这项工作正在整理最终结果，请稍后继续。')
-  if ((task.updates?.length || 0) >= 100) fail('update_limit', '这项工作的调整记录已达到上限。')
+  if (!backend?.canUpdate?.()) fail('update_unsupported', 'The current background does not support adjusting existing work.')
+  if (task.status === 'cancelling') fail('task_cancelling', 'This work is being cancelled. Wait for it to end.')
+  if (task.inputRequest?.status === 'pending') fail('input_response_required', 'Answer or refuse the current background question first.')
+  if (task.status === 'finalizing') fail('update_busy', 'This work is assembling its final result. Continue in a moment.')
+  if ((task.updates?.length || 0) >= 100) fail('update_limit', 'This work reached the limit on adjustment records.')
   const terminal = isTaskTerminal(task.status)
   if (!terminal && task.delegation && task.backendPhase !== 'active') {
-    fail('update_unsupported', '恢复的委托工作暂不支持调整，未提交追加要求。')
+    fail('update_unsupported', 'A restored delegated work cannot be adjusted yet, so the added requirement was not submitted.')
   }
-  if (terminal && !task.backendContext) fail('context_unavailable', '原后台上下文不可用，不能自动重做。')
-  if (terminal && task.notificationStatus === 'delivering') fail('update_busy', '上一轮结果正在投递，请稍后继续。')
-  if (terminal && !task.terminalHandled && task.runner) fail('update_busy', '上一轮正在收尾，请稍后继续。')
-  if (!terminal && task.backendPhase === 'settled') fail('update_busy', '当前执行正在收尾，请稍后继续。')
+  if (terminal && !task.backendContext) fail('context_unavailable', 'The original background context is unavailable, so the work cannot be redone automatically.')
+  if (terminal && task.notificationStatus === 'delivering') fail('update_busy', 'The result of the last run is being delivered. Continue in a moment.')
+  if (terminal && !task.terminalHandled && task.runner) fail('update_busy', 'The last run is still wrapping up. Continue in a moment.')
+  if (!terminal && task.backendPhase === 'settled') fail('update_busy', 'The current execution is wrapping up. Continue in a moment.')
 
   let receipt
   const conversation = operations.conversationSnapshot?.(context)
@@ -68,8 +68,8 @@ export function inputWithUpdates(task, input) {
   const queued = (task.updates || []).filter(entry => entry.status === 'queued')
   if (!queued.length) return input
   const instruction = [
-    input.resumeContext ? `继续此前工作：${task.objective}` : task.objective,
-    '以下是用户按时间顺序补充的要求；存在冲突时以较新的要求为准：',
+    input.resumeContext ? `Continue the earlier work: ${task.objective}` : task.objective,
+    'The user added these requirements later, in time order. When they conflict, the newer one wins:',
     ...queued.map(entry => entry.instruction),
   ].join('\n\n')
   const conversation = [input.conversation, ...queued.map(entry => entry.conversation)].flat().filter(Boolean)

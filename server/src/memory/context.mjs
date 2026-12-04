@@ -1,9 +1,23 @@
 import { canonicalScope, isDirectiveScope } from './scopes.mjs'
 
 // These existing document notices carry context semantics, not template facts.
-// Preserve their exact legacy wording without adding rules to the system prompt.
-const OBSERVED_NOTICE = '<!-- 以下为系统观察推断，权威低于上方用户明确要求；如与其冲突，以上方为准 -->'
-const TRUNCATED_NOTICE = '<!-- 内容过长，已截断；精确编辑前请缩小文档 -->'
+// The fork writes them in English. Documents stored before the fork still carry
+// the upstream Chinese wording, so matching accepts both and rendering always
+// emits the English notice.
+export const OBSERVED_NOTICE = '<!-- The text below is inferred by system observation. It carries less authority than the explicit user requests above; where they conflict, the text above wins. -->'
+export const TRUNCATED_NOTICE = '<!-- The content was too long and has been truncated; narrow the document before an exact edit. -->'
+const LEGACY_OBSERVED_NOTICES = [
+  '<!-- 以下为系统观察推断，权威低于上方用户明确要求；如与其冲突，以上方为准 -->',
+]
+const LEGACY_TRUNCATED_NOTICES = [
+  '<!-- 内容过长，已截断；精确编辑前请缩小文档 -->',
+]
+const OBSERVED_NOTICES = new Set([OBSERVED_NOTICE, ...LEGACY_OBSERVED_NOTICES])
+
+function trailingTruncationNotice(content) {
+  return [TRUNCATED_NOTICE, ...LEGACY_TRUNCATED_NOTICES]
+    .find(notice => content.endsWith(notice)) || ''
+}
 
 function clean(value) {
   return String(value || '').replace(/\s+/g, ' ').trim()
@@ -15,14 +29,16 @@ function visibleContent(document) {
 
   // A truncation can end inside an unfinished template comment. Detach the
   // appended notice first so clearing that comment cannot swallow the warning.
-  const truncated = content.endsWith(TRUNCATED_NOTICE)
-  const body = truncated ? content.slice(0, -TRUNCATED_NOTICE.length) : content
+  const legacyNotice = trailingTruncationNotice(content)
+  const body = legacyNotice
+    ? content.slice(0, -legacyNotice.length)
+    : content
   // Markdown template comments are editing guidance, not saved user facts.
   // Keep raw documents/revisions unchanged for the API and exact-edit tools.
   const visible = body.replace(/<!--[\s\S]*?(?:-->|$)/g, comment => (
-    comment === OBSERVED_NOTICE ? comment : ''
+    OBSERVED_NOTICES.has(comment) ? OBSERVED_NOTICE : ''
   )).trim()
-  return [visible, truncated ? TRUNCATED_NOTICE : ''].filter(Boolean).join('\n\n')
+  return [visible, legacyNotice ? TRUNCATED_NOTICE : ''].filter(Boolean).join('\n\n')
 }
 
 function userPreferencesSection(memories = []) {

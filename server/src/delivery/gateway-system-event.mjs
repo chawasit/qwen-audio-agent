@@ -75,8 +75,8 @@ function reminderDueProjection(data = {}) {
       '</gateway_system_event>',
     ].join('\n'),
     instructions: [
-      '这是已经到期的提醒，不是用户的新请求。',
-      '自然、简短地提醒用户；不要调用工具，不要声称执行了后台任务，也不要朗读协议标签或元数据。',
+      'This is a reminder that came due, not a new request from the user.',
+      'Remind the user in short, natural words; do not call tools, do not claim a background task ran, and do not read out protocol tags or metadata.',
     ].join(' '),
   }
 }
@@ -85,12 +85,12 @@ const DEFINITIONS = Object.freeze({
   [GatewaySystemEvent.REALTIME_CONTENT_REJECTED]: Object.freeze({
     text: [
       '<gateway_system_event>',
-      '上一轮内容无法回复，请换个话题。',
+      'The last turn could not be answered. Move to another topic.',
       '</gateway_system_event>',
     ].join('\n'),
     instructions: [
-      '这是 Gateway 提供的系统事件，不是用户的新请求。',
-      '用一句自然口语告知用户，不调用工具，不朗读协议标签，也不要猜测或补充具体原因。',
+      'This is a system event provided by the Gateway, not a new request from the user.',
+      'Tell the user in one natural spoken sentence. Do not call tools, do not read out protocol tags, and do not guess or add a specific reason.',
     ].join(' '),
   }),
   [GatewaySystemEvent.REMINDER_DUE]: Object.freeze({

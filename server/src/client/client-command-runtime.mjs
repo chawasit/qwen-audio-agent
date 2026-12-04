@@ -17,9 +17,9 @@ function objectiveFromMessage(message = {}) {
   if (text) return text
   const files = parts
     .filter(part => part?.type === 'file')
-    .map((part, index) => clean(part.filename) || `附件 ${index + 1}`)
+    .map((part, index) => clean(part.filename) || `attachment ${index + 1}`)
     .filter(Boolean)
-  return files.length ? `处理客户端提交的文件：${files.join('、')}` : ''
+  return files.length ? `Handle the files the client submitted: ${files.join(', ')}` : ''
 }
 
 function inputPartsFromMessage(message = {}) {

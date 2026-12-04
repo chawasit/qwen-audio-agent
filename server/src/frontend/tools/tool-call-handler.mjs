@@ -197,7 +197,7 @@ export class ToolCallHandler {
     } catch {
       output = failure(
         'external_tool_unavailable',
-        '外部工具暂时不可用。',
+        'The external tool is not available right now.',
         { retryable: true },
       )
     }
@@ -209,7 +209,7 @@ export class ToolCallHandler {
       ? bounded.value
       : failure(
           'tool_result_too_large',
-          '工具结果过大，无法在当前语音轮次中安全返回。',
+          'The tool result is too large to return safely in this voice turn.',
           { retryable: true },
         )
   }
@@ -252,8 +252,8 @@ export class ToolCallHandler {
       reason === 'repeated_call' ? 'repeated_tool_call'
         : reason === 'stopped' ? 'tool_loop_stopped' : 'tool_loop_limit',
       reason === 'repeated_call'
-        ? '本轮相同调用已尝试，本次未再次执行。请根据已有工具结果说明实际结果或失败原因，不再调用工具。'
-        : '本轮已停止继续调用工具。请根据已有工具结果说明已完成和未完成的部分，不再调用工具。',
+        ? 'The same call already ran this turn, so it was not run again. Explain the actual result or the reason it failed from the tool results you already have, and call no more tools.'
+        : 'Tool calls are stopped for this turn. Explain what is finished and what is not from the tool results you already have, and call no more tools.',
       { status: 'blocked' },
     ), turnId, null, {
       createResponse: !stopped,
@@ -352,7 +352,7 @@ export class ToolCallHandler {
       ? bounded.value
       : failure(
           'tool_result_too_large',
-          '工具结果过大，无法在当前语音轮次中安全返回。',
+          'The tool result is too large to return safely in this voice turn.',
           { retryable: true },
         )
     const projectedOutput = this.turnCitations?.project(turnId, safeOutput)
@@ -462,7 +462,7 @@ export class ToolCallHandler {
     const instructions = [...batch.responseInstructions]
     if (batch.requiresResultSummary && instructions.length) {
       instructions.push(
-        '以上针对单项工具的回执说明仅约束该工具；请将本次响应中全部工具的实际结果合并回复，不要遗漏其他工具的成功或失败，也不要把后台受理说成任务已完成。',
+        'The receipt note above only constrains that one tool. Merge the actual results of every tool in this response into one reply, do not leave out another tool success or failure, and never present acceptance by the background as a finished task.',
       )
     }
     try {
@@ -499,7 +499,7 @@ export class ToolCallHandler {
       callId,
       {
         status: 'superseded',
-        message: '用户已经开始了新一轮，这次尚未提交。',
+        message: 'The user already started a new turn, so this one was not submitted.',
       },
       turnId,
       null,
@@ -530,7 +530,7 @@ export class ToolCallHandler {
   async handle(event, callContext = {}) {
     const callId = event.call_id || event.item?.call_id || ''
     const toolName = event.name || event.item?.name || ''
-    if (!callId) throw new Error('Realtime 工具调用缺少 call_id')
+    if (!callId) throw new Error('Realtime tool call has no call_id')
     if (this.processedCalls.has(callId)) return
     this.processedCalls.add(callId)
     if (this.processedCalls.size > 500) {
@@ -590,7 +590,7 @@ export class ToolCallHandler {
     let failed = false
     try {
       if (invalidArguments) {
-        const output = failure('invalid_arguments', '工具参数必须是有效的 JSON 对象。')
+        const output = failure('invalid_arguments', 'The tool arguments must be a valid JSON object.')
         await this.sendOutput(callId, output, turnId)
         return { handled: true, executed: false, value: output }
       }
@@ -633,7 +633,7 @@ export class ToolCallHandler {
       if (execution.handled && !execution.executed) {
         if (execution.limit.reason === 'tool_unavailable') {
           await this.sendOutput(callId, failure(
-            'tool_unavailable', '当前前台没有启用这个能力。',
+            'tool_unavailable', 'This capability is not enabled in the frontend right now.',
           ), turnId)
         } else {
           await this.stopToolLoop(
@@ -645,7 +645,7 @@ export class ToolCallHandler {
       if (!execution.handled) {
         await this.sendOutput(
           callId,
-          failure('unsupported_tool', '当前无法执行这个操作。'),
+          failure('unsupported_tool', 'This action cannot be executed right now.'),
           turnId,
         )
       }

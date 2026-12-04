@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   buildFrontendContext,
   buildRecentConversationContext,
   currentTimeSnapshot,
   loadFrontendPrompt,
-  loadAssistantProfile,
   normalizeClientContext,
 } from '../src/conversation/frontend-agent-context.mjs'
-import { buildMemoryContext } from '../src/memory/context.mjs'
-import { renderObservedSection, PROMOTER_MARKERS } from '../src/memory/learning/preference-promoter.mjs'
+import {
+  buildMemoryContext,
+  OBSERVED_NOTICE,
+  TRUNCATED_NOTICE,
+} from '../src/memory/context.mjs'
+import { renderObservedSection } from '../src/memory/learning/preference-promoter.mjs'
 import { buildFrontendInstructions } from '../src/frontend/frontend-tools.mjs'
 
 test('uses a valid client timezone and returns an exact local clock snapshot', () => {
@@ -65,8 +69,8 @@ test('builds bounded recent conversation separately from system instructions', (
   ])
 
   assert.match(recent, /<recent_conversation>/)
-  assert.match(recent, /用户: 继续刚才的项目/)
-  assert.match(recent, /助手: 正在继续处理/)
+  assert.match(recent, /user: 继续刚才的项目/)
+  assert.match(recent, /assistant: 正在继续处理/)
 })
 
 test('describes prior input references without embedding their file data', () => {
@@ -82,7 +86,7 @@ test('describes prior input references without embedding their file data', () =>
     }],
   }])
 
-  assert.match(recent, /可引用输入：input_1 · \[Image 1\] · cat\.png · image\/png/)
+  assert.match(recent, /referable input: input_1 · \[Image 1\] · cat\.png · image\/png/)
   assert.doesNotMatch(recent, /data:image/)
 })
 
@@ -96,7 +100,13 @@ test('keeps client capabilities out of the runtime prose context', () => {
 for (const lineEnding of ['\n', '\r\n']) {
   test(`loads one canonical frontend policy separately from runtime context (${JSON.stringify(lineEnding)})`, () => {
     const prompt = loadFrontendPrompt().replace(/\r?\n/g, lineEnding)
-    const assistant = loadAssistantProfile()
+    // Read the packaged default directly: a host may point
+    // QWEN_AUDIO_AGENT_ASSISTANT_PROFILE_PATH at its own profile, and this
+    // assertion is about the file that ships with the fork.
+    const assistant = readFileSync(
+      new URL('../../config/frontend-agent/ASSISTANT.md', import.meta.url),
+      'utf8',
+    ).trim()
     const context = buildFrontendContext()
     const routing = prompt.match(/# Routing\r?\n([\s\S]*?)(?=\r?\n# |$)/)?.[1]
     const contextPolicy = prompt.match(/# Context\r?\n([\s\S]*?)(?=\r?\n# |$)/)?.[1]
@@ -109,39 +119,47 @@ for (const lineEnding of ['\n', '\r\n']) {
     const withMemory = buildFrontendInstructions({ frontend: { capabilities: ['memory'] } })
     assert.match(withMemory, /# Personalization and memory/)
     assert.ok(routing)
-    assert.match(routing, /仅当直接回答就能满足用户请求时，才直接回答/)
-    assert.match(routing, /需要实际操作时[^。]*优先调用[^。]*专用工具/)
-    assert.match(routing, /其余请求必须调用后台工具尝试[^。]*即使不确定后台是否支持/)
-    assert.match(routing, /不要未经尝试就声称做不到/)
-    assert.doesNotMatch(routing, /`spawn_thinking` description[^。]*能力范围/)
-    assert.match(routing, /新增工作[^。]*`spawn_thinking`/)
-    assert.match(routing, /已有工作[^。]*`update_agent_task`[^。]*完成后[^。]*续接/)
-    assert.match(routing, /不要因后台正在执行而把新增工作当作调整/)
-    assert.match(routing, /专用工具，可组合调用/)
-    assert.match(routing, /仅使用本轮实际提供的工具[^。]*description 和 schema/)
-    assert.match(routing, /后台拥有独立的工具与执行环境[^。]*当前工具列表不代表后台的完整能力/)
-    assert.match(routing, /是否能完成请求，以后台实际执行结果为准/)
-    assert.doesNotMatch(routing, /工作 ID|runtime_context|input_parts|get_current_time|权限|授权/)
+    assert.match(routing, /Answer directly only when a direct answer fully satisfies the request/)
+    assert.match(routing, /When real action is needed[^.]*prefer the right dedicated tool/)
+    assert.match(routing, /For every other request[^.]*you must try the backend tool[^.]*even if you are not sure the backend supports it/)
+    assert.match(routing, /Never claim you cannot do something without trying/)
+    assert.doesNotMatch(routing, /`spawn_thinking` description[^.]*capabilit/)
+    assert.match(routing, /Call `spawn_thinking` for new work/)
+    assert.match(routing, /`update_agent_task` to add to, adjust or continue existing work[^.]*finished work can still be continued/)
+    assert.match(routing, /Do not treat new work as an adjustment just because the backend is busy/)
+    assert.match(routing, /combine tools if needed/)
+    assert.match(routing, /Use only the tools actually provided in this turn[^.]*description and schema/)
+    assert.match(routing, /The backend has its own tools and execution environment[^.]*does not show everything the backend can do/)
+    assert.match(routing, /Whether a request can be done is decided by the backend's actual result/)
+    assert.doesNotMatch(routing, /work ID|runtime_context|input_parts|get_current_time|permission|authoriz/i)
     assert.doesNotMatch(routing, /get_agent_task_status|cancel_agent_task|respond_permission/)
     assert.ok(background)
-    assert.match(background, /续接[^。]*系统提供[^。]*工作 ID[^。]*不得猜造/)
+    assert.match(background, /continue work[^.]*the work ID the system gave you[\s\S]*never invent an ID/)
     assert.match(background, /get_agent_task_status/)
-    assert.match(background, /工具尚未返回时取消仍在进行中/)
+    assert.match(background, /Until the tool returns, the cancellation is still in progress/)
     assert.ok(permission)
-    assert.match(permission, /不要预测、模拟或代替后台提出权限请求/)
-    assert.match(permission, /真实的待确认请求，才进入权限确认流程/)
+    assert.match(permission, /Never predict, simulate or stand in for a backend permission request/)
+    assert.match(permission, /Enter the permission flow only after the Gateway provides a real pending request/)
     assert.match(permission, /respond_permission/)
-    assert.match(withMemory, /用户询问个人长期事实或交互偏好[\s\S]*不足以回答时/)
+    assert.match(withMemory, /When the user asks about a personal long-term fact or an interaction preference[\s\S]*are not enough to answer/)
     assert.doesNotMatch(prompt, /询问你记得什么[\s\S]*必须调用 `memory`/)
     assert.ok(contextPolicy)
-    assert.match(contextPolicy, /client_working_directory[^。]*该字段不存在时不要猜测/)
-    assert.match(contextPolicy, /`<input_parts>`[^。]*不代表你已经读过其内容/)
-    assert.match(contextPolicy, /依赖附件的请求同样按实际工具能力处理/)
-    assert.match(contextPolicy, /需要准确的当前日期或时间时，调用 `get_current_time`/)
-    assert.match(routing, /不要用[^。]*口头承诺[^。]*操作教程[^。]*替代方案代替执行/)
-    assert.ok(prompt.length < 5000)
+    assert.match(contextPolicy, /client_working_directory[\s\S]*If that field is absent, do not guess/)
+    assert.match(contextPolicy, /`<input_parts>`[\s\S]*does not mean you have read their content/)
+    assert.match(contextPolicy, /Handle requests that depend on attachments according to the real tool abilities/)
+    assert.match(contextPolicy, /When you need the exact current date or time, call `get_current_time`/)
+    assert.match(routing, /never replace execution with a spoken promise, a tutorial or an alternative/)
+    assert.ok(prompt.length < 9000)
+    assert.match(prompt, /# Language/)
+    assert.match(prompt, /Speak only Thai or English\. Thai is the default\./)
+    assert.match(prompt, /Never speak Chinese, Japanese or any other language/)
+    assert.match(prompt, /# Phone call/)
+    assert.match(
+      prompt,
+      /When a client event named `phone\.call\.connected` arrives, greet the user first/,
+    )
     assert.match(assistant, /## Identity/)
-    assert.match(assistant, /千问Audio/)
+    assert.match(assistant, /Qwen Audio/)
     assert.doesNotMatch(context, /# Instruction hierarchy/)
     assert.match(context, /<runtime_context>/)
   })
@@ -289,26 +307,36 @@ test('preserves the existing observed-preference notice without extending system
   }
   const original = structuredClone(document)
   const context = buildMemoryContext({ memories: [document] })
-  assert.ok(context.includes(PROMOTER_MARKERS.OBSERVED_NOTICE))
-  assert.ok(context.indexOf('回答需完整') < context.indexOf(PROMOTER_MARKERS.OBSERVED_NOTICE))
+  assert.ok(context.includes(OBSERVED_NOTICE))
+  assert.ok(
+    context.indexOf('回答需完整') < context.indexOf(OBSERVED_NOTICE),
+    'the observed notice must follow the explicit user requests',
+  )
   assert.match(context, /通常偏好简短回复/u)
   assert.doesNotMatch(context, /老大|例如/u)
+  assert.doesNotMatch(context, /以下为系统观察推断/u)
   assert.deepEqual(document, original)
 })
 
 test('retains the existing truncation warning even when a template comment was cut short', () => {
-  const notice = '<!-- 内容过长，已截断；精确编辑前请缩小文档 -->'
-  for (const comment of ['<!-- 示例：未保存的偏好 -->', '<!-- 示例：未保存的偏好']) {
-    const document = {
-      scope: 'memory', format: 'markdown', revision: 'full-document-revision',
-      content: `- 用户喜欢散步\n${comment}\n\n${notice}`,
+  const storedNotices = [
+    '<!-- 内容过长，已截断；精确编辑前请缩小文档 -->',
+    TRUNCATED_NOTICE,
+  ]
+  for (const stored of storedNotices) {
+    for (const comment of ['<!-- 示例：未保存的偏好 -->', '<!-- 示例：未保存的偏好']) {
+      const document = {
+        scope: 'memory', format: 'markdown', revision: 'full-document-revision',
+        content: `- 用户喜欢散步\n${comment}\n\n${stored}`,
+      }
+      const original = structuredClone(document)
+      const context = buildMemoryContext({ memories: [document] })
+      assert.match(context, /用户喜欢散步/u)
+      assert.doesNotMatch(context, /示例|未保存的偏好/u)
+      assert.ok(context.includes(TRUNCATED_NOTICE))
+      assert.doesNotMatch(context, /内容过长/u)
+      assert.match(context, /revision="full-document-revision"/u)
+      assert.deepEqual(document, original)
     }
-    const original = structuredClone(document)
-    const context = buildMemoryContext({ memories: [document] })
-    assert.match(context, /用户喜欢散步/u)
-    assert.doesNotMatch(context, /示例|未保存的偏好/u)
-    assert.ok(context.includes(notice))
-    assert.match(context, /revision="full-document-revision"/u)
-    assert.deepEqual(document, original)
   }
 })

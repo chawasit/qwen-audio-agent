@@ -14,21 +14,21 @@ const cancelAgentTaskTool = {
   type: 'function',
   function: {
     name: CANCEL_AGENT_TASK_TOOL_NAME,
-    description: '取消用户此前开始、目前仍可取消的异步工作、定时任务或提醒，支持取消一项、整组循环提醒或当前会话全部工作。',
+    description: 'Cancel asynchronous work, a scheduled task or a reminder that the user started earlier and that can still be cancelled. You can cancel one item, a whole recurring reminder series, or all work in the current session.',
     parameters: {
       type: 'object',
       properties: {
         task_id: {
           type: 'string',
-          description: '要取消的 task_id。仅使用系统返回的 ID，不得猜造；省略则取消当前语音会话最近创建且仍可取消的一项。',
+          description: 'The task_id to cancel. Use only an ID the system returned and never invent one; omit it to cancel the most recent item in this voice session that can still be cancelled.',
         },
         series_id: {
           type: 'string',
-          description: '循环提醒创建回执返回的 series_id。用户要求停止整组循环提醒时使用；不得猜造，也不要与 task_id 同时填写。',
+          description: 'The series_id returned when a recurring reminder was created. Use it when the user asks to stop the whole recurring series; never invent it, and do not fill it in together with task_id.',
         },
         all: {
           type: 'boolean',
-          description: '用户明确要求取消当前会话中的全部工作、定时任务和提醒时设为 true；此时不要填写 task_id 或 series_id。',
+          description: 'Set to true only when the user explicitly asks to cancel all work, scheduled tasks and reminders in the current session; then do not fill in task_id or series_id.',
         },
       },
       additionalProperties: false,
@@ -40,14 +40,14 @@ const updateAgentTaskTool = {
   type: 'function',
   function: {
     name: UPDATE_AGENT_TASK_TOOL_NAME,
-    description: '向已有工作补充要求、修改目标或回答追问，也可对已完成成果执行后续操作，保留原工作的关联上下文。',
+    description: 'Add a requirement to existing work, change its goal, or answer a follow-up question. It also starts follow-up work on a finished result, keeping the context of the original work.',
     parameters: {
       type: 'object',
       properties: {
-        task_id: { type: 'string', description: '系统提供的目标工作 ID；指代不明确时先查询或询问，不得猜造。' },
-        instruction: { type: 'string', description: '用户本次补充、修改的要求或对追问的回答。' },
-        input_request_id: { type: 'string', description: '回答追问时原样使用请求中的 ID，防止回答过期问题；普通工作调整不填。' },
-        values: { type: 'object', description: '可选的表单回答，字段必须来自后台请求提供的 schema。', additionalProperties: true },
+        task_id: { type: 'string', description: 'The ID of the target work, as given by the system; when the reference is unclear, query or ask first and never invent an ID.' },
+        instruction: { type: 'string', description: 'What the user adds or changes now, or the answer to a follow-up question.' },
+        input_request_id: { type: 'string', description: 'When answering a follow-up question, use the ID from that request exactly, so an answer cannot land on a stale question. Leave it out for a normal adjustment.' },
+        values: { type: 'object', description: 'Optional form answer. Its fields must come from the schema the background request provided.', additionalProperties: true },
         input_refs: spawnThinkingTool.function.parameters.properties.input_refs,
       },
       required: ['task_id', 'instruction'],
@@ -60,17 +60,17 @@ const getAgentTaskStatusTool = {
   type: 'function',
   function: {
     name: GET_AGENT_TASK_STATUS_TOOL_NAME,
-    description: '查询已创建工作、定时任务或提醒的最新状态和结果，或列出近期记录以确定目标；不用于回顾聊天内容。',
+    description: 'Query the latest status and result of work, a scheduled task or a reminder that was already created, or list recent records to identify the target. It is not for recalling chat content.',
     parameters: {
       type: 'object',
       properties: {
         task_id: {
           type: 'string',
-          description: '系统返回的工作 ID，可来自当前对话或工具结果。不得猜造；省略时优先查询当前语音会话最近仍在进行的工作，没有时查询最近一项。',
+          description: 'The work ID the system returned, from the current conversation or from a tool result. Never invent one; when omitted, prefer the most recent item in this voice session that is still running, and otherwise the most recent item.',
         },
         list_all: {
           type: 'boolean',
-          description: '列出当前用户最近的至多 20 项记录，包含其他会话中的工作、定时任务和提醒。需要列表或确定目标时设为 true；此时不填写 task_id。',
+          description: 'List up to 20 of the most recent records for the current user, including work, scheduled tasks and reminders from other sessions. Set it to true when you need the list or must identify the target; then do not fill in task_id.',
         },
       },
       additionalProperties: false,
@@ -82,18 +82,18 @@ const respondPermissionTool = {
   type: 'function',
   function: {
     name: RESPOND_PERMISSION_TOOL_NAME,
-    description: '回复当前正在等待用户决定的权限请求。结合刚提出的具体操作和用户本轮自然表达判断；意思不明确时先询问。不得猜测权限来源、代替用户决定或要求固定口令。',
+    description: 'Answer the permission request that is waiting for the user decision right now. Judge it from the action just proposed and from what the user said naturally this turn; ask first when the meaning is unclear. Never guess where the permission came from, never decide for the user, and never require a fixed phrase.',
     parameters: {
       type: 'object',
       properties: {
         permission_id: {
           type: 'string',
-          description: '只有一个待确认请求时可省略；有多个时，原样使用 Gateway 提供的 permission_id，不得猜造。',
+          description: 'You may omit it when only one request is pending; when several are, use the permission_id the Gateway provided exactly and never invent one.',
         },
         decision: {
           type: 'string',
           enum: PERMISSION_DECISIONS,
-          description: 'task：允许当前任务及其后续操作，用于普通肯定表达；always：本会话所有任务的后续权限请求自动允许，仅在用户明确要求时选择；reject：拒绝当前操作。',
+          description: 'task: allow the current task and its follow-up actions, for a normal yes; always: allow later permission requests for every task in this session automatically, choose it only when the user explicitly asks for that; reject: refuse the current action.',
         },
       },
       required: ['decision'],

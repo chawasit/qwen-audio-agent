@@ -35,9 +35,9 @@ export class ClientToolSource {
   async close() { this.catalog.clear() }
 
   async execute(name, args, { signal } = {}) {
-    if (!this.catalog.has(name)) return toolFailure('client_tool_unavailable', '客户端未提供此工具。')
+    if (!this.catalog.has(name)) return toolFailure('client_tool_unavailable', 'The client does not provide this tool.')
     if (!args || typeof args !== 'object' || Array.isArray(args)) {
-      return toolFailure('invalid_arguments', '工具参数必须是对象。')
+      return toolFailure('invalid_arguments', 'The tool arguments must be an object.')
     }
     try {
       const result = await this.actions.request(`client.tool.${name}`, args, { signal })

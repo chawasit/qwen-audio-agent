@@ -7,27 +7,27 @@ const scheduleReminderTool = {
   type: 'function',
   function: {
     name: SCHEDULE_REMINDER_TOOL_NAME,
-    description: '创建未来触发的提醒或后台任务，不用于仅记录清单条目。先调用 get_current_time 确定当前时间，再计算触发时间。',
+    description: 'Create a reminder or a background task that fires later. Do not use it just to record list items. Call get_current_time first to fix the current time, then work out the trigger time.',
     parameters: {
       type: 'object',
       properties: {
         execute_at: {
           type: 'string',
-          description: '基于用户本地时区计算的触发时间，使用包含时区偏移的 ISO 8601 时间戳。',
+          description: 'The trigger time, worked out in the user local time zone, as an ISO 8601 timestamp with its time zone offset.',
         },
         reminder: {
           type: 'string',
-          description: '提醒内容或任务描述。忠实保留用户要提醒或执行的事项。',
+          description: 'The reminder text or the task description. Keep what the user wants to be reminded of or executed exactly.',
         },
         type: {
           type: 'string',
           enum: ['reminder', 'task'],
-          description: 'reminder=到点播报内容（默认）；task=到点由后台 Agent 执行后播报结果，需要已配置后台。用户只要求提醒用 reminder；要求执行某事再告知用 task。',
+          description: 'reminder = read the text out when it fires (default); task = the background agent runs it when it fires and the result is read out, which needs a configured background. Use reminder when the user only wants a reminder; use task when the user wants something done and then reported.',
         },
         recurrence: {
           type: 'string',
           enum: ['once', 'daily', 'weekly', 'weekdays'],
-          description: '重复模式，默认 once；daily=每天，weekly=每周，weekdays=每周一至周五。重复提醒按客户端时区保留本地时间。',
+          description: 'Repetition pattern, default once; daily = every day, weekly = every week, weekdays = Monday to Friday. A recurring reminder keeps its local time in the client time zone.',
         },
       },
       required: ['execute_at', 'reminder'],
@@ -44,7 +44,7 @@ const reminderOnlyTool = {
   ...scheduleReminderTool,
   function: {
     ...scheduleReminderTool.function,
-    description: '创建未来触发的提醒，不执行后台任务。先调用 get_current_time 确定当前时间，再计算触发时间。',
+    description: 'Create a reminder that fires later. It runs no background task. Call get_current_time first to fix the current time, then work out the trigger time.',
     parameters: {
       ...scheduleReminderTool.function.parameters,
       properties: {
@@ -52,7 +52,7 @@ const reminderOnlyTool = {
         type: {
           type: 'string',
           enum: ['reminder'],
-          description: '到点播报提醒内容（默认），不执行后台任务。',
+          description: 'Read the reminder text out when it fires (default). It runs no background task.',
         },
       },
     },
@@ -72,7 +72,7 @@ async function scheduleReminder(runtime, callId, turnId, args) {
       status: 'error',
       error: true,
       error_code: 'invalid_time',
-      user_message: '触发时间无效或已过期，请提供一个未来的时间。',
+      user_message: 'The trigger time is invalid or already past. Use a time in the future.',
     }, turnId)
     return
   }
@@ -81,7 +81,7 @@ async function scheduleReminder(runtime, callId, turnId, args) {
   if (type === 'task' && runtime.backendAvailability?.snapshot()?.configured === false) {
     await runtime.sendOutput(callId, toolFailure(
       'backend_unavailable',
-      '当前未配置后台 Agent，无法创建定时执行任务；仍可创建到点播报的提醒。',
+      'No background agent is configured, so a scheduled task cannot be created; a reminder that is read out when it fires still works.',
     ), turnId)
     return
   }
@@ -116,8 +116,8 @@ async function scheduleReminder(runtime, callId, turnId, args) {
   }, turnId, task.id, {
     response: {
       instructions: [
-        '用一句自然的话确认已设好提醒，包含具体时间和内容。',
-        '不要调用工具，不要重复确认。',
+        'Confirm in one natural sentence that the reminder is set, with the exact time and content.',
+        'Do not call tools and do not repeat the confirmation.',
       ].join(' '),
     },
   })

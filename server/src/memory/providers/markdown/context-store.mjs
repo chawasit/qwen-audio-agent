@@ -6,6 +6,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
+import { TRUNCATED_NOTICE } from '../../context.mjs'
 import {
   replaceFileSync,
   withFileTransaction,
@@ -106,7 +107,7 @@ export class MarkdownContextStore {
   read(ownerId) {
     const content = this.readRaw(ownerId)
     if ([...content].length <= this.maxChars) return content
-    return `${[...content].slice(0, this.maxChars).join('')}\n\n<!-- 内容过长，已截断；精确编辑前请缩小文档 -->`
+    return `${[...content].slice(0, this.maxChars).join('')}\n\n${TRUNCATED_NOTICE}`
   }
 
   readRaw(ownerId) {
@@ -138,7 +139,7 @@ export class MarkdownContextStore {
     if (!raw) return []
     const content = [...raw].length <= this.maxChars
       ? raw
-      : `${[...raw].slice(0, this.maxChars).join('')}\n\n<!-- 内容过长，已截断；精确编辑前请缩小文档 -->`
+      : `${[...raw].slice(0, this.maxChars).join('')}\n\n${TRUNCATED_NOTICE}`
     return [publicDocument(this.scope, content, raw)]
   }
 

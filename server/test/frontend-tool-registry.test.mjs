@@ -50,9 +50,12 @@ test('fixed policy and tool definitions never depend on optional tool names', ()
   for (const name of CORE_PROMPT_TOOLS) {
     assert.equal(frontendToolRegistry.has(name), true, `stale core prompt tool: ${name}`)
   }
+  // A tool reference in the fixed prompt is always the backticked tool name.
+  // The English policy text may use the same ordinary word (for example
+  // "memory") for the concept, which is not a reference to the optional tool.
   for (const optional of optionalToolNames()) {
     const reference = new RegExp(`\\b${optional}\\b`, 'u')
-    assert.doesNotMatch(prompt, reference, `fixed prompt references ${optional}`)
+    assert.doesNotMatch(prompt, new RegExp(`\`${optional}\``, 'u'), `fixed prompt references ${optional}`)
     for (const name of frontendToolRegistry.names()) {
       if (name === optional) continue
       const tool = frontendToolRegistry.get(name).definition.function
@@ -85,8 +88,12 @@ test('disabling any optional tool removes its instructions without changing fixe
     const disabledPrompt = buildFrontendInstructions(disabledContext)
     if (name !== 'memory') assert.equal(disabledPrompt, prompt)
     else assert.doesNotMatch(disabledPrompt, /# Personalization and memory/)
+    // The disabled tool may not survive in the instructions or in the tool
+    // list. The prompt is checked for the backticked tool name, because the
+    // English policy prose may use the same ordinary word for the concept.
+    assert.doesNotMatch(disabledPrompt, new RegExp(`\`${name}\``, 'u'))
     assert.doesNotMatch(
-      `${disabledPrompt}\n${JSON.stringify(frontendTools(disabledContext))}`,
+      JSON.stringify(frontendTools(disabledContext)),
       new RegExp(`\\b${name}\\b`, 'u'),
     )
   }
@@ -116,12 +123,12 @@ test('permission field semantics live in schema rather than fixed policy', () =>
   const prompt = loadFrontendPrompt()
   const tool = frontendToolRegistry.get('respond_permission').definition.function
   assert.doesNotMatch(prompt, /`permission_id`|`series_id`|`input_refs`|spawn_thinking\.objective/)
-  assert.match(tool.parameters.properties.permission_id.description, /原样使用 Gateway.*不得猜造/)
+  assert.match(tool.parameters.properties.permission_id.description, /use the permission_id the Gateway provided exactly.*never invent one/)
   assert.equal(tool.parameters.properties.task_id, undefined)
   assert.deepEqual(tool.parameters.required, ['decision'])
-  assert.match(tool.parameters.properties.permission_id.description, /只有一个待确认请求时可省略/)
+  assert.match(tool.parameters.properties.permission_id.description, /omit it when only one request is pending/)
   assert.match(tool.parameters.properties.decision.description, /task.*always.*reject/)
-  assert.match(tool.description, /自然表达判断.*不得.*代替用户决定或要求固定口令/)
+  assert.match(tool.description, /naturally this turn.*never decide for the user.*never require a fixed phrase/)
 })
 
 test('registers every default frontend tool once in stable order', () => {
@@ -137,15 +144,15 @@ test('work tool descriptions state their own capabilities without cross-tool rou
   const spawn = frontendToolRegistry.get('spawn_thinking').definition.function.description
   const update = frontendToolRegistry.get('update_agent_task').definition.function.description
 
-  assert.match(spawn, /(?:新增|新建|创建).*工作/u)
-  assert.match(spawn, /后台 Agent[^。]*工具与执行环境[^。]*处理请求/u)
-  assert.match(spawn, /新增工作不会替换或取消已有工作/u)
-  assert.match(update, /已有工作/u)
-  assert.match(update, /补充要求/u)
-  assert.match(update, /修改目标/u)
-  assert.match(update, /回答追问/u)
-  assert.match(update, /(?:已完成|完成的).*成果.*后续操作/u)
-  assert.match(update, /(?:保留|沿用).*上下文/u)
+  assert.match(spawn, /Start a new item of background work/u)
+  assert.match(spawn, /background agent handles the request with its own tools and execution environment/u)
+  assert.match(spawn, /never replaces or cancels work that already exists/u)
+  assert.match(update, /existing work/u)
+  assert.match(update, /Add a requirement/u)
+  assert.match(update, /change its goal/u)
+  assert.match(update, /answer a follow-up question/u)
+  assert.match(update, /follow-up work on a finished result/u)
+  assert.match(update, /keeping the context of the original work/u)
 
   for (const name of ['spawn_thinking', 'update_agent_task']) {
     const { description } = frontendToolRegistry.get(name).definition.function
@@ -341,8 +348,8 @@ test('availability projection combines configured features and pending requests'
 test('status query exposes only parameters the Gateway actually consumes', () => {
   const tool = frontendToolRegistry.get('get_agent_task_status').definition.function
   assert.deepEqual(Object.keys(tool.parameters.properties), ['task_id', 'list_all'])
-  assert.match(tool.parameters.properties.task_id.description, /当前对话或工具结果/)
-  assert.match(tool.parameters.properties.list_all.description, /20[\s\S]*其他会话/)
+  assert.match(tool.parameters.properties.task_id.description, /current conversation or from a tool result/)
+  assert.match(tool.parameters.properties.list_all.description, /20[\s\S]*other sessions/)
 })
 
 test('disabled tools cannot execute or consume the tool-loop budget', async () => {

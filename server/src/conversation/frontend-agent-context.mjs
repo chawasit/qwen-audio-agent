@@ -100,10 +100,10 @@ export function buildRecentConversationContext(messages = []) {
       clean(input.label || input.filename || input.type),
       clean(input.filename),
       clean(input.mime),
-    ].filter(Boolean).join(' · ')).filter(Boolean).join('；')
-    const base = `${message.role === 'user' ? '用户' : '助手'}: ${content}`
+    ].filter(Boolean).join(' · ')).filter(Boolean).join('; ')
+    const base = `${message.role === 'user' ? 'user' : 'assistant'}: ${content}`
     const line = inputSummary
-      ? `${base}（可引用输入：${inputSummary}）`
+      ? `${base} (referable input: ${inputSummary})`
       : base
     if (selected.length && used + line.length > MAX_RECENT_CHARS) break
     selected.unshift(line)

@@ -25,7 +25,7 @@ function progressPayload(candidate) {
   return [
     '<background_work_progress>',
     `task_id: ${candidate.taskId}`,
-    `进展: ${candidate.message}`,
+    `progress: ${candidate.message}`,
     '</background_work_progress>',
   ].join('\n')
 }

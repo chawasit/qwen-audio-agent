@@ -20,8 +20,8 @@ export function containsReservedProtocolEnvelope(content) {
 export const reservedProtocolEnvelopeGuard = Object.freeze({
   id: 'reserved-protocol-envelope',
   instructions: [
-    '你刚才输出了只能由 Gateway 提供的内部事件格式；该内容无效，不代表真实状态或授权请求。',
-    '请重新处理用户当前意图：需要实际执行时调用已注册的合适工具，否则自然回答。不要编造协议标签、标识或执行状态。',
+    'You just output an internal event format that only the Gateway may provide. That content is invalid and does not state a real status or an authorisation request.',
+    "Handle the user's current intent again: call the right registered tool when real execution is needed, otherwise answer naturally. Do not invent protocol tags, identifiers or execution status.",
   ].join(' '),
   matches({
     origin = 'model',

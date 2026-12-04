@@ -32,11 +32,11 @@ const TEXT_EVENT_DEFINITION = Object.freeze({
     causeEventId: event.id,
     origin: 'client-event',
     mode: event.route,
-    text: `客户端提供的环境信息（不是用户的新话语）：\n${event.data}`,
+    text: `Environment information provided by the client (not a new user utterance):\n${event.data}`,
     correlation: { clientEventId: event.id },
     presentation: event.route === 'context'
       ? { contextTiming: 'immediate' }
-      : { allowTools: true, instructions: '结合当前对话处理客户端提供的信息；需要操作时使用已有工具，不要声称执行了未执行的操作。' },
+      : { allowTools: true, instructions: 'Handle the information the client provided together with the current conversation; use an existing tool when an action is needed, and never claim you did something you did not do.' },
   }),
 })
 

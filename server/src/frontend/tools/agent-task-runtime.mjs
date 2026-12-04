@@ -5,13 +5,13 @@ import { isTaskCancellable } from '../../task/task-state.mjs'
 import { toolFailure as failure } from './tool-result.mjs'
 
 const CANCEL_RECEIPT_INSTRUCTIONS = [
-  '根据本次响应中的全部取消结果，只作一次简短自然的确认。',
-  '不要逐项复述 task_id，不要再次查询或取消，不要调用其他工具。',
+  'From all the cancel results in this response, give one short natural confirmation.',
+  'Do not repeat the task_id for each item, do not query or cancel again, and do not call other tools.',
 ].join(' ')
 
-const STATUS_RESULT_MESSAGE = '请根据这次查询结果自然回答用户；不要再次调用状态工具，不要展示 task_id。'
-const WORK_ACCEPTED_MESSAGE = '请求已受理，执行结果另行返回。本次只需自然确认受理。'
-const WORK_DUPLICATE_MESSAGE = '请求此前已受理。本次只需自然确认受理。'
+const STATUS_RESULT_MESSAGE = 'Answer the user naturally from this query result; do not call the status tool again and do not read out task_id.'
+const WORK_ACCEPTED_MESSAGE = 'The request was accepted and its result will come back separately. For now, confirm the acceptance naturally.'
+const WORK_DUPLICATE_MESSAGE = 'This request was already accepted earlier. For now, confirm the acceptance naturally.'
 
 // Frontend handlers can be replaced on reconnect while their Tasks keep
 // running. Keep bounded tool receipts with that TaskManager's lifetime.
@@ -118,7 +118,7 @@ export class AgentTaskRuntime {
           ...prior,
           status: 'duplicate',
           message: prior.input_request_id
-            ? '回答此前已受理，不代表操作已批准或执行完成。本次只需自然确认受理。'
+            ? 'That answer was already accepted earlier, which does not mean the action was approved or completed. For now, confirm the acceptance naturally.'
             : WORK_DUPLICATE_MESSAGE,
         }
       } else {
@@ -142,7 +142,7 @@ export class AgentTaskRuntime {
   async applyTaskUpdate({ callId, turnId, args }) {
     const instruction = typeof args.instruction === 'string' ? args.instruction.trim() : ''
     if (!instruction || instruction.length > 16_000) {
-      throw Object.assign(new Error('补充要求或回答不能为空或超过 16000 字符。'), { code: 'invalid_instruction' })
+      throw Object.assign(new Error('The added requirement or answer must not be empty or longer than 16000 characters.'), { code: 'invalid_instruction' })
     }
     const task = this.host.taskOperations.get(args.task_id, this.host)
     const request = task?.inputRequest
@@ -185,7 +185,7 @@ export class AgentTaskRuntime {
       this.host.markTerminalToolResponse(responseId)
       await this.host.sendOutput(callId, {
         status: 'duplicate',
-        message: '本轮取消操作已经处理，不再重复执行。',
+        message: 'The cancel for this turn was already handled, so it is not run again.',
       }, turnId, null, { createResponse: false })
       return
     }
@@ -247,7 +247,7 @@ export class AgentTaskRuntime {
       this.host.markTerminalToolResponse(responseId)
       await this.host.sendOutput(callId, {
         status: 'duplicate',
-        message: '本轮不需要再次查询工作状态。',
+        message: 'This turn does not need another work status query.',
       }, turnId, null, { createResponse: false })
       return
     }
@@ -285,7 +285,7 @@ export class AgentTaskRuntime {
         callId,
         failure(
           'backend_unavailable',
-          '当前未配置后台 Agent，无法执行需要后台处理的任务。你仍然可以继续普通聊天。',
+          'No background agent is configured, so a task that needs background processing cannot run. You can still carry on with ordinary chat.',
           { retryable: false },
         ),
         turnId,
@@ -293,9 +293,9 @@ export class AgentTaskRuntime {
         {
           response: {
             instructions: [
-              '直接向用户说明当前未配置后台 Agent，无法执行这项后台任务。',
-              '不要再次调用后台工具，也不要声称任务已经创建或正在执行。',
-              '可以继续完成不需要后台 Agent 的聊天和回答。',
+              'Tell the user directly that no background agent is configured, so this background task cannot run.',
+              'Do not call a background tool again and never claim the task was created or is running.',
+              'You can still carry on with chat and answers that need no background agent.',
             ].join('\n'),
           },
         },
@@ -307,7 +307,7 @@ export class AgentTaskRuntime {
         callId,
         failure(
           'backend_unavailable',
-          '后台 Agent 当前未连接。你仍然可以继续普通聊天，后台恢复后再执行这项工作。',
+          'The background agent is not connected right now. You can still carry on with ordinary chat, and this work can run once the background is back.',
           { retryable: true },
         ),
         turnId,
@@ -315,9 +315,9 @@ export class AgentTaskRuntime {
         {
           response: {
             instructions: [
-              '直接向用户说明后台 Agent 当前未连接，暂时无法执行这项后台任务。',
-              '不要再次调用后台工具，也不要声称任务已经创建或正在执行。',
-              '可以继续完成不需要后台 Agent 的聊天和回答。',
+              'Tell the user directly that the background agent is not connected, so this background task cannot run right now.',
+              'Do not call a background tool again and never claim the task was created or is running.',
+              'You can still carry on with chat and answers that need no background agent.',
             ].join('\n'),
           },
         },
@@ -340,7 +340,7 @@ export class AgentTaskRuntime {
         callId,
         failure(
           'missing_objective',
-          '没有获得完整、可执行的目标，需要用户补充必要信息。',
+          'No complete, executable goal was obtained. The user needs to supply the missing information.',
           { retryable: true },
         ),
         turnId,
@@ -363,7 +363,7 @@ export class AgentTaskRuntime {
       await this.host.sendOutput(callId, {
         status: 'duplicate',
         ...(existing?.id ? { task_id: existing.id } : {}),
-        message: '本轮工作已经提交，不再从工具回执继续创建任务。',
+        message: 'The work for this turn was already submitted, so no further task is created from a tool receipt.',
       }, turnId, existing?.id, { createResponse: false })
       return
     }
@@ -401,12 +401,15 @@ export class AgentTaskRuntime {
       })
     } catch (error) {
       const message = String(error?.message || error || '')
+      // The matcher below tests internal error text from the input asset
+      // registry, which is still Chinese. It never reaches the model: this
+      // branch replaces it with the English receipt below.
       if (/输入.*失效|输入引用|找不到或无权访问/.test(message)) {
         await this.host.sendOutput(
           callId,
           failure(
             'invalid_input_ref',
-            '引用的图片或文件已经失效，需要用户重新发送。',
+            'The referenced image or file is no longer valid. The user needs to send it again.',
             { retryable: true },
           ),
           turnId,
@@ -417,7 +420,7 @@ export class AgentTaskRuntime {
         callId,
         failure(
           'work_submission_failed',
-          '暂时没有成功提交这次请求，请稍后重试。',
+          'This request could not be submitted right now. Try again later.',
           { retryable: true },
         ),
         turnId,
@@ -475,20 +478,20 @@ export class AgentTaskRuntime {
       ? {
           instructions: decision === 'reject'
             ? [
-                '权限决定已提交。',
-                '只用一句简短自然口语确认“已拒绝，后台不会执行这项操作”。',
-                '不要重述操作，不要再次询问或调用工具。',
+                'The permission decision was submitted.',
+                'Confirm it in one short spoken sentence: it was refused and the background will not run this action.',
+                'Do not restate the action, ask again, or call a tool.',
               ].join(' ')
             : decision === 'always'
               ? [
-                '权限决定已提交，并在本会话立即生效。',
-                '只用一句简短自然口语确认“已允许，后台继续执行”。',
-                '不要重述操作，不要再次询问或调用工具。',
+                'The permission decision was submitted and takes effect in this session right away.',
+                'Confirm it in one short spoken sentence: it was allowed and the background carries on.',
+                'Do not restate the action, ask again, or call a tool.',
               ].join(' ')
               : [
-                '该任务已获准继续执行，后续权限请求由网关自动处理。',
-                '只用一句简短自然口语确认“已允许，后台继续执行”。',
-                '不要重述操作，不要再次询问或调用工具。',
+                'This task is allowed to continue, and later permission requests are handled automatically by the gateway.',
+                'Confirm it in one short spoken sentence: it was allowed and the background carries on.',
+                'Do not restate the action, ask again, or call a tool.',
               ].join(' '),
         }
       : null
@@ -504,8 +507,8 @@ export class AgentTaskRuntime {
       return { response: { instructions } }
     }
     const invalidPermissionInstructions = [
-      '当前没有真实、仍待确认的后台权限请求，任何相关操作都没有因此获得授权或开始执行。',
-      '简短说明这次授权没有生效，不要伪造权限请求、工作 ID 或执行状态，也不要调用工具。',
+      'There is no real background permission request still waiting for a decision, so no related action was authorised or started because of this.',
+      'Say briefly that this authorisation did not take effect. Do not invent a permission request, work ID or execution status, and do not call a tool.',
     ].join(' ')
     let failed = false
     const pending = this.pendingPermissions()
@@ -514,7 +517,7 @@ export class AgentTaskRuntime {
       if (!response || !transcript) {
         await this.host.sendOutput(
           callId,
-          failure('invalid_permission_response', '没有找到有效的权限请求或决定。'),
+          failure('invalid_permission_response', 'No valid permission request or decision was found.'),
           turnId,
           null,
           responseOptions(invalidPermissionInstructions),
@@ -532,21 +535,21 @@ export class AgentTaskRuntime {
           task_id: receipt.taskId,
           decision: receipt.decision,
         }, turnId, receipt.taskId, responseOptions(
-          '该权限决定已提交。按回执中的实际决定回答，不要重复授权或声称工作已经完成。',
+          'That permission decision was already submitted. Answer from the decision in the receipt, and do not authorise twice or claim the work is finished.',
         ))
         return
       }
       if (!requestedPermissionId && pending.size > 1) {
         await this.host.sendOutput(callId, failure(
           'permission_ambiguous',
-          '有多个待确认请求，请明确要处理哪一个。',
+          'Several requests are waiting. Say which one to handle.',
           { permissions: [...pending.values()].map(({ task, permission }) => ({
             permission_id: permission.id,
             task_id: task.id,
             operation: permission.summary,
           })) },
         ), turnId, null, responseOptions(
-          '有多个待确认请求，尚未授权。请向用户确认要处理哪项操作，不要猜测。',
+          'Several requests are waiting and nothing is authorised yet. Ask the user which action to handle instead of guessing.',
         ))
         return
       }
@@ -562,7 +565,7 @@ export class AgentTaskRuntime {
           callId,
           failure(
             'permission_not_pending',
-            '当前工作没有真实待确认的权限请求，相关操作没有获得授权或开始执行。',
+            'This work has no real permission request waiting for a decision, so the related action was neither authorised nor started.',
             { retryable: false },
           ),
           turnId,
@@ -574,10 +577,10 @@ export class AgentTaskRuntime {
       if (!this.host.taskOperations.respondAuthorization) {
         await this.host.sendOutput(
           callId,
-          failure('permission_unavailable', '当前后台无法接收权限决定。'),
+          failure('permission_unavailable', 'The background cannot receive a permission decision right now.'),
           turnId,
           null,
-          responseOptions('当前后台无法接收权限决定。简短说明授权没有生效，不要声称操作已经执行，也不要调用工具。'),
+          responseOptions('The background cannot receive a permission decision right now. Say briefly that the authorisation did not take effect, do not claim the action ran, and do not call a tool.'),
         )
         return
       }
@@ -627,16 +630,16 @@ export class AgentTaskRuntime {
       || request?.status !== 'pending'
       || (args.input_request_id !== undefined && args.input_request_id !== request.id)
     ) {
-      fail('input_not_pending', '对应的后台问题已失效或不在当前会话，回答没有提交。')
+      fail('input_not_pending', 'The matching background question expired or is not in this session, so the answer was not submitted.')
     }
     if (!this.host.taskOperations.respondInput) {
-      fail('input_unavailable', '当前后台无法接收补充输入。')
+      fail('input_unavailable', 'The background cannot receive extra input right now.')
     }
     if (args.values !== undefined && (!args.values || typeof args.values !== 'object' || Array.isArray(args.values))) {
-      fail('invalid_input_values', '表单回答必须是对象。')
+      fail('invalid_input_values', 'A form answer must be an object.')
     }
     if (args.input_refs?.length || this.host.transcripts.parts(turnId)?.some(part => part?.type === 'file')) {
-      fail('input_attachments_unsupported', '当前后台追问仅支持文本或表单回答，尚未提交附件。')
+      fail('input_attachments_unsupported', 'This background follow-up question only accepts a text or form answer, so no attachment was submitted.')
     }
     // Deliver the user's answer, not an inferred approval. Its business meaning
     // belongs to the backend holding the original question or operation preview.
@@ -648,7 +651,7 @@ export class AgentTaskRuntime {
       status: 'accepted',
       task_id: task.id,
       input_request_id: request.id,
-      message: '回答已交回原来的工作，不代表操作已批准或执行完成。本次只需自然确认受理。',
+      message: 'The answer went back to the original work, which does not mean the action was approved or completed. For now, confirm the acceptance naturally.',
     }
   }
 
@@ -661,7 +664,7 @@ export class AgentTaskRuntime {
       if (!targets.length) {
         await this.host.sendOutput(callId, {
           status: 'not_found',
-          message: '当前没有仍在排队或执行的工作。',
+          message: 'Nothing is still queued or running right now.',
         }, turnId, null, responseOptions)
         return
       }
@@ -676,8 +679,8 @@ export class AgentTaskRuntime {
         cancelled_count: cancelledCount,
         requested_count: targets.length,
         message: cancelledCount === targets.length
-          ? '当前会话中的全部工作都已取消。'
-          : '已取消仍可取消的工作，其余工作已经结束。',
+          ? 'All work in this session is cancelled.'
+          : 'The work that could still be cancelled is cancelled; the rest had already ended.',
       }, turnId, null, responseOptions)
       return
     }
@@ -689,7 +692,7 @@ export class AgentTaskRuntime {
         await this.host.sendOutput(callId, {
           status: 'not_found',
           series_id: requestedSeriesId,
-          message: '没有找到这组循环提醒。',
+          message: 'That recurring reminder series was not found.',
         }, turnId, null, responseOptions)
         return
       }
@@ -707,8 +710,8 @@ export class AgentTaskRuntime {
         cancelled_count: cancelledCount,
         requested_count: existing.filter(task => isTaskCancellable(task.status)).length,
         message: cancelledCount
-          ? '已停止这组循环提醒。'
-          : '这组循环提醒已经结束，当前无法取消。',
+          ? 'That recurring reminder series is stopped.'
+          : 'That recurring reminder series had already ended, so it cannot be cancelled now.',
       }, turnId, taskId, responseOptions)
       return
     }
@@ -722,7 +725,7 @@ export class AgentTaskRuntime {
     if (!target) {
       await this.host.sendOutput(callId, {
         status: 'not_found',
-        message: '当前没有仍在排队或执行的工作。',
+        message: 'Nothing is still queued or running right now.',
       }, turnId, null, responseOptions)
       return
     }
@@ -733,7 +736,7 @@ export class AgentTaskRuntime {
       await this.host.sendOutput(callId, {
         status: 'not_active',
         task_id: target.id,
-        message: '这项工作已经结束，当前无法取消。',
+        message: 'This work had already ended, so it cannot be cancelled now.',
       }, turnId, null, responseOptions)
       return
     }
@@ -741,17 +744,18 @@ export class AgentTaskRuntime {
       status: task.status,
       task_id: task.id,
       ...(task.seriesId ? { series_id: task.seriesId } : {}),
-      message: '已取消这项工作。',
+      message: 'This work is cancelled.',
     } : failure(
       'work_cancellation_failed',
-      task.error || '没有成功取消这项工作。',
+      task.error || 'This work could not be cancelled.',
     ), turnId, task.id, responseOptions)
   }
 
   async getAgentTaskStatus(callId, turnId, args) {
     if (args.list_all === true) {
-      // 不限定 sessionId：用户问「上周让你整理的那个报告呢」时已是新会话，
-      // 限定当前会话会让历史工作永远查不到。
+      // Do not filter by sessionId: when the user asks about a report from
+      // last week the session is already new, and filtering would make older
+      // work impossible to find.
       const tasks = this.host.taskOperations.list({
         ownerId: this.host.ownerId,
       }).slice(0, 20).map(task => ({
@@ -790,7 +794,7 @@ export class AgentTaskRuntime {
     if (!task) {
       await this.host.sendOutput(callId, {
         status: 'not_found',
-        message: '还没有可查询的后台工作。',
+        message: 'There is no background work to report on yet.',
       }, turnId)
       return
     }
