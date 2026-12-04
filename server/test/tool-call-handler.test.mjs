@@ -14,16 +14,16 @@ import { MarkdownContextStore } from '../src/memory/providers/markdown/context-s
 import { MarkdownMemoryProvider } from '../src/memory/providers/markdown/provider.mjs'
 import { desktopClientTools } from '../../web/src/desktop/client-tools.js'
 
-const WORK_ACCEPTED_MESSAGE = '请求已受理，执行结果另行返回。本次只需自然确认受理。'
+const WORK_ACCEPTED_MESSAGE = 'The request was accepted and its result will come back separately. For now, confirm the acceptance naturally.'
 
 function assertCurrentReceiptConfirmation(message) {
-  assert.match(message, /本次.*确认/)
+  assert.match(message, /For now.*confirm the acceptance naturally/)
   assert.doesNotMatch(message, /不要再次调用工具|不再调用任何工具/)
 }
 
 function assertDuplicateWorkReceipt(receipt) {
   assert.equal(receipt.status, 'duplicate')
-  assert.match(receipt.message, /此前已受理/)
+  assert.match(receipt.message, /already accepted earlier/)
   assertCurrentReceiptConfirmation(receipt.message)
 }
 
@@ -391,9 +391,9 @@ test('mixed cancellation receipts retain their constraints without hiding other 
   await kit.handler.finishToolResponse('response-tools', { sourceHasSpeech: true })
   assert.equal(kit.ensuredResponses.length, 1)
   const instructions = kit.ensuredResponses[0][1].response.instructions
-  assert.match(instructions, /不要再次查询或取消/)
-  assert.match(instructions, /单项工具的回执说明仅约束该工具/)
-  assert.match(instructions, /全部工具的实际结果合并回复/)
+  assert.match(instructions, /do not query or cancel again/)
+  assert.match(instructions, /receipt note above only constrains that one tool/)
+  assert.match(instructions, /Merge the actual results of every tool in this response into one reply/)
 })
 
 test('explicitly silent tools remain silent after their source response completes', async () => {
@@ -1258,7 +1258,7 @@ test('rejects delegated work immediately when the backend is known to be down', 
 
   assert.equal(kit.outputs[0][1].error_code, 'backend_unavailable')
   assert.equal(kit.outputs[0][1].retryable, true)
-  assert.match(kit.outputs[0][1].user_message, /当前未连接/)
+  assert.match(kit.outputs[0][1].user_message, /not connected right now/)
   assert.equal(kit.manager.list({ ownerId: 'owner' }).length, 0)
 })
 
@@ -1630,9 +1630,9 @@ for (const [label, instruction] of [
   assert.equal(receipt.task_id, kit.task.id)
   assert.equal(receipt.input_request_id, 'input-one')
   assert.deepEqual(Object.keys(receipt).sort(), ['input_request_id', 'message', 'status', 'task_id'])
-  assert.match(receipt.message, /回答.*交回/)
-  assert.match(receipt.message, /不代表操作已批准/)
-  assert.match(receipt.message, /执行完成/)
+  assert.match(receipt.message, /answer went back to the original work/)
+  assert.match(receipt.message, /does not mean the action was approved/)
+  assert.match(receipt.message, /or completed/)
   assertCurrentReceiptConfirmation(receipt.message)
   assert.notEqual(kit.manager.get(kit.task.id).status, 'cancelled')
   assert.equal(kit.updates.length, 0)
@@ -1844,7 +1844,7 @@ for (const kind of ['input', 'authorization']) {
       assert.deepEqual(kit.outputs.map(output => output[1].status), ['accepted', 'duplicate', 'duplicate'])
       for (const output of kit.outputs.slice(1)) {
         assertDuplicateWorkReceipt(output[1])
-        assert.match(output[1].message, /不代表操作已批准或执行完成/)
+        assert.match(output[1].message, /does not mean the action was approved or completed/)
       }
     })
   }
@@ -2000,7 +2000,7 @@ test('cancels the most recently submitted active work', async () => {
   assert.equal(kit.outputs.at(-1)[1].status, 'cancelled')
   assert.match(
     kit.outputs.at(-1)[3].response.instructions,
-    /只作一次简短自然的确认/,
+    /give one short natural confirmation/,
   )
   assert.equal(kit.manager.list({ active: true }).length, 0)
   assert.equal(kit.manager.list()[0].status, 'cancelled')
@@ -2046,7 +2046,7 @@ test('cancels all active work with one tool call and one response', async () => 
   assert.equal(kit.ensuredResponses.length, 1)
   assert.match(
     kit.ensuredResponses[0][1].response.instructions,
-    /只作一次简短自然的确认/,
+    /give one short natural confirmation/,
   )
 })
 
@@ -2128,7 +2128,7 @@ test('queries the latest work directly from the realtime task ledger', async () 
   })
   assert.match(
     kit.outputs.at(-1)[1].message,
-    /不要再次调用状态工具/,
+    /do not call the status tool again/,
   )
 })
 
@@ -2332,7 +2332,7 @@ test('allows the current task without enabling session-wide automatic approval',
   }])
   assert.match(
     kit.outputs.at(-1)[3].response.instructions,
-    /已允许，后台继续执行/,
+    /it was allowed and the background carries on/,
   )
   assert.equal(permissionPolicy.shouldAutoAllow('owner', 'voice'), false)
   assert.equal(permissionPolicy.shouldAutoAllow('owner', 'voice', kit.task.id), true)
@@ -2538,7 +2538,7 @@ test('confirms a rejected realtime permission exactly once', async () => {
   assert.equal(kit.outputs.at(-1)[1].status, 'submitted')
   assert.match(
     kit.outputs.at(-1)[3].response.instructions,
-    /已拒绝/,
+    /it was refused/,
   )
   assert.equal(permissionPolicy.mode('owner', 'voice'), 'ask')
   await kit.finish()
@@ -2683,7 +2683,7 @@ test('one task decision settles every pending permission for the selected task',
   assert.equal(kit.ensuredResponses.length, 1)
   assert.match(
     kit.ensuredResponses[0][1].response.instructions,
-    /该任务已获准继续执行/,
+    /This task is allowed to continue/,
   )
 
   release({ content: '完成' })
@@ -2745,7 +2745,7 @@ test('never falls back from an explicit wrong permission id to a pending request
   assert.equal(kit.ensuredResponses.length, 1)
   assert.match(
     kit.ensuredResponses[0][1].response.instructions,
-    /没有真实、仍待确认的后台权限请求/,
+    /no real background permission request still waiting/,
   )
   assert.doesNotMatch(
     kit.ensuredResponses[0][1].response.instructions,

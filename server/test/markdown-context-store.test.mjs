@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { MarkdownContextStore } from '../src/memory/providers/markdown/context-store.mjs'
+import { TRUNCATED_NOTICE } from '../src/memory/context.mjs'
 
 function store(scope = 'memory', options = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'qwaudio-markdown-memory-'))
@@ -241,8 +242,8 @@ test('writes past the injection budget instead of failing, and truncates on read
 
   // 注入侧截断并带标记
   const injected = memory.read('user_personal')
-  assert.equal([...injected].length <= 200 + 40, true)
-  assert.match(injected, /已截断/)
+  assert.equal([...injected].length <= 200 + TRUNCATED_NOTICE.length + 2, true)
+  assert.match(injected, /truncated/)
 
   // 明确告警，且写盘成功不会把这个状态清掉
   assert.equal(warnings.some(item => item.overBudget === true), true)

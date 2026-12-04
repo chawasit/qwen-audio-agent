@@ -486,7 +486,7 @@ test('voice and WS update share admission and return a generic acceptance, never
   })
   await voice.handle({ name: 'update_agent_task', call_id: 'update-call', arguments: JSON.stringify({ task_id: a.id, instruction: 'new requirement' }) })
   assert.deepEqual(outputs[0][1], {
-    status: 'accepted', task_id: a.id, message: '请求已受理，执行结果另行返回。本次只需自然确认受理。',
+    status: 'accepted', task_id: a.id, message: 'The request was accepted and its result will come back separately. For now, confirm the acceptance naturally.',
   })
   const client = new GatewayClientCommandRuntime({
     taskManager: h.manager, taskOperations: h.ops, conversationHistory: { messages: () => [] },

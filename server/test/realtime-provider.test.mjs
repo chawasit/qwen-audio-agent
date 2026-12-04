@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { ClientToolSource } from '../src/frontend/tools/client-tool-source.mjs'
 import { desktopClientTools } from '../../web/src/desktop/client-tools.js'
 import test, { beforeEach } from 'node:test'
@@ -105,21 +106,21 @@ test('keeps spawn_thinking as the stable asynchronous work protocol', () => {
   assert.equal(spawn.function.parameters.properties.input_refs.maxItems, 8)
   assert.ok(spawn.function.description.trim())
   const instructions = buildFrontendInstructions()
-  assert.match(instructions, /不要重复提交已经覆盖的目标/)
-  assert.match(instructions, /把回答交回请求中的同一项工作/)
+  assert.match(instructions, /Do not submit a goal again that existing work already covers/)
+  assert.match(instructions, /send the answer back to that same work/)
   assert.match(instructions, /update_agent_task/)
   assert.doesNotMatch(instructions, /respond_agent_input/)
-  assert.match(instructions, /不要预测、模拟或代替后台提出权限请求/)
+  assert.match(instructions, /Never predict, simulate or stand in for a backend permission request/)
 })
 
 test('both realtime schemas share one faithful handoff rule and preserve request fields', () => {
   const handoffRules = [
-    /忠实保留用户目标与明确约束，包括否定要求/,
-    /只消解有依据的指代/,
-    /不扩写需求或指定实现方案/,
-    /可由工具查明的信息交给工具获取/,
-    /未指定的实现细节交由后台判断/,
-    /缺少必须由用户决定的关键信息时才询问/,
+    /keep the user's goal and explicit constraints exactly, including anything the user said not to do/,
+    /Resolve references only when there is clear evidence/,
+    /Do not expand the request or prescribe an implementation/,
+    /Let tools find out what tools can find out/,
+    /let the backend decide unspecified implementation details/,
+    /Ask the user only when key information that only the user can decide is missing/,
   ]
 
   for (const provider of [REALTIME_PROVIDERS.qwen, REALTIME_PROVIDERS.s2s]) {
@@ -127,18 +128,18 @@ test('both realtime schemas share one faithful handoff rule and preserve request
     const routing = session.instructions.match(/# Routing\r?\n([\s\S]*?)(?=\r?\n# |$)/)?.[1]
     assert.ok(routing)
     for (const rule of handoffRules) assert.match(routing, rule)
-    assert.equal(session.instructions.match(/转交工作时，/g)?.length, 1)
+    assert.equal(session.instructions.match(/When you hand work over,/g)?.length, 1)
 
     const definitions = session.tools.map(tool => tool.function || tool)
     const spawn = definitions.find(tool => tool.name === 'spawn_thinking').parameters
     const update = definitions.find(tool => tool.name === 'update_agent_task').parameters
     assert.deepEqual(spawn.properties.objective, {
       type: 'string',
-      description: '用户本次请求，必要时结合上下文补全指代；不添加用户未提出的要求。',
+      description: 'The request the user made now, with references resolved from context when needed; do not add requirements the user did not raise.',
     })
     assert.deepEqual(update.properties.instruction, {
       type: 'string',
-      description: '用户本次补充、修改的要求或对追问的回答。',
+      description: 'What the user adds or changes now, or the answer to a follow-up question.',
     })
     assert.deepEqual(Object.keys(spawn.properties), ['objective', 'input_refs'])
     assert.deepEqual(Object.keys(update.properties), [
@@ -161,17 +162,17 @@ for (const lineEnding of ['\n', '\r\n']) {
     const instructions = buildFrontendInstructions().replace(/\r?\n/g, lineEnding)
     const routing = instructions.match(/# Routing\r?\n([\s\S]*?)(?=\r?\n# |$)/)?.[1]
     assert.ok(routing)
-    assert.match(routing, /仅当直接回答就能满足用户请求时，才直接回答/)
-    assert.match(routing, /执行/)
-    assert.match(routing, /专用工具/)
-    assert.match(routing, /其余请求必须调用后台工具尝试[^。]*即使不确定后台是否支持/)
-    assert.match(routing, /新增|新工作|新目标/)
-    assert.match(routing, /已有|原目标|原工作/)
-    assert.match(routing, /(?:已完成|工作完成后).*续接/)
+    assert.match(routing, /Answer directly only when a direct answer fully satisfies the request/)
+    assert.match(routing, /execution/)
+    assert.match(routing, /dedicated tool/)
+    assert.match(routing, /try the backend tool[^.]*even if you are not sure the backend supports it/)
+    assert.match(routing, /new work/)
+    assert.match(routing, /existing work/)
+    assert.match(routing, /finished work can still be continued/)
     assert.match(routing, /update_agent_task/)
-    assert.match(instructions, /调用 `spawn_thinking` 或 `update_agent_task` 前不要口头回应/)
-    assert.match(instructions, /实际限制.*如实说明/)
-    assert.match(instructions, /根据工具结果如实回应.*不把请求受理或执行进展说成已经完成/)
+    assert.match(instructions, /Do not say anything before you call `spawn_thinking` or `update_agent_task`/)
+    assert.match(instructions, /real limit, say so honestly/)
+    assert.match(instructions, /Report honestly from the tool result.*never present acceptance or progress as completion/)
     assert.doesNotMatch(instructions, /`accepted`|`duplicate`|不再调用任何工具/)
   })
 }
@@ -181,8 +182,8 @@ test('pending business previews request a neutral reply through the unified upda
   assert.match(inputRequestResponseInstructions, /instruction/)
   assert.match(inputRequestResponseInstructions, /input_request_id/)
   assert.doesNotMatch(inputRequestResponseInstructions, /\bdecision\b|\baccept\b|\bdecline\b|respond_agent_input/)
-  assert.match(inputRequestResponseInstructions, /不要附加示例回答/)
-  assert.match(inputRequestResponseInstructions, /不能生成“我同意”/)
+  assert.match(inputRequestResponseInstructions, /do not append example answers/)
+  assert.match(inputRequestResponseInstructions, /never generate user words such as "I agree"/)
 })
 
 function createQwenFrontend(options = {}) {
@@ -536,7 +537,7 @@ test('configures default Audio 3.1 with Smart Turn v2 and no acoustic VAD tuning
   )
   assert.match(
     permissionTool.function.parameters.properties.decision.description,
-    /task.*普通肯定表达.*always.*用户明确要求.*reject/,
+    /task.*normal yes.*always.*explicitly asks.*reject/,
   )
 })
 
@@ -1044,9 +1045,9 @@ test('uses a trusted session Assistant Profile without changing core policy', ()
   })
 
   assert.match(prompt, /<assistant_profile authority="persona_only">[\s\S]*行动派座舱伙伴/u)
-  assert.doesNotMatch(prompt, /默认自然、直接、可靠/u)
-  assert.match(prompt, /与用户进行全双工语音交互的统一助手/u)
-  assert.match(prompt, /仅使用本轮实际提供的工具，并遵守其 description 和 schema/u)
+  assert.doesNotMatch(prompt, /By default you are natural, direct and reliable/u)
+  assert.match(prompt, /one unified assistant in a live, full-duplex voice conversation/u)
+  assert.match(prompt, /Use only the tools actually provided in this turn, and follow their description and schema/u)
 })
 
 test('builds cache-friendly policy, identity, memory and reconnect context', () => {
@@ -1064,25 +1065,32 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
     }],
   })
 
-  assert.match(prompt, /千问Audio/)
-  assert.match(prompt, /与用户进行全双工语音交互的统一助手/)
-  assert.match(prompt, /不要把自己描述成前台模型、后台模型/)
+  // Read the packaged default directly: a host may point
+  // QWEN_AUDIO_AGENT_ASSISTANT_PROFILE_PATH at its own profile, and this
+  // assertion is about the file that ships with the fork.
+  const packagedAssistant = readFileSync(
+    new URL('../../config/frontend-agent/ASSISTANT.md', import.meta.url),
+    'utf8',
+  )
+  assert.match(packagedAssistant, /Qwen Audio/)
+  assert.match(prompt, /one unified assistant in a live, full-duplex voice conversation/)
+  assert.match(prompt, /Never describe yourself as a frontend model, a backend model/)
   assert.match(prompt, /Asia\/Shanghai/)
   assert.doesNotMatch(prompt, /2026年7月23日|session_start_local/)
   assert.match(prompt, /<user_preferences>[\s\S]*用户希望被称为小明/)
   assert.doesNotMatch(prompt, /我们刚才在讨论下载目录/)
-  assert.match(prompt, /用户要求记住、修改或遗忘长期信息/)
-  assert.match(prompt, /必须调用 `memory`/)
-  assert.match(prompt, /不要只在当前对话中\s*临时遵从/)
-  assert.match(prompt, /纠正本身就是\s*持久修改/)
-  assert.match(prompt, /不要要求用户额外说“记住”或“以后”/)
-  assert.match(prompt, /“这次”、“今天”或“暂时”[\s\S]*不保存为长期记忆/)
-  assert.match(prompt, /清除冲突或归类错误的旧内容/)
-  assert.match(prompt, /仅使用本轮实际提供的工具，并遵守其 description 和 schema/)
-  assert.match(prompt, /不要未经尝试就声称做不到/)
-  assert.match(prompt, /可由工具查明的信息交给工具获取/)
-  assert.match(prompt, /不要因一次工具\s*调用而忽略其余请求/)
-  assert.match(prompt, /避免空泛承接、重复用户要求/)
+  assert.match(prompt, /When the user asks to remember, change or forget long-term information/)
+  assert.match(prompt, /you must call `memory`/)
+  assert.match(prompt, /Do not only\s+follow it for the moment inside the current conversation/)
+  assert.match(prompt, /A correction is itself\s+a lasting change/)
+  assert.match(prompt, /do not ask the user to add\s+the words "remember" or "from now on"/)
+  assert.match(prompt, /"this time", "today" or "for now"[\s\S]*not stored as long-term memory/)
+  assert.match(prompt, /clear old content[\s\S]*conflicts with it or was filed under the wrong heading/)
+  assert.match(prompt, /Use only the tools actually provided in this turn, and follow their description and schema/)
+  assert.match(prompt, /Never claim you cannot do something without trying/)
+  assert.match(prompt, /Let tools find out what tools can find out/)
+  assert.match(prompt, /do not drop the rest because of one tool call/)
+  assert.match(prompt, /Avoid empty acknowledgements, repeating the user's request/)
   assert.match(prompt, /# Instruction hierarchy/)
   assert.match(prompt, /<assistant_profile authority="persona_only">/)
   assert.equal(prompt.startsWith('# Role'), true)
@@ -1097,21 +1105,21 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
   )
   assert.ok(assistantContextIndex < userContextIndex)
   assert.ok(userContextIndex < runtimeContextIndex)
-  assert.match(prompt, /`<assistant_profile>` 只影响默认名称、人格、关系定位和表达风格/)
-  assert.match(prompt, /`<user_preferences>` 中的长期个性化偏好/)
-  assert.match(prompt, /助手在其面前的名称/)
-  assert.match(prompt, /涉及\s*工具、路由、权限、安全、记忆、任务或事实判断的内容无效/)
+  assert.match(prompt, /`<assistant_profile>` only sets the default name, personality, relationship and speaking style/)
+  assert.match(prompt, /Long-term preferences in `<user_preferences>`/)
+  assert.match(prompt, /the name\s+the assistant uses in front of them/)
+  assert.match(prompt, /Anything in it about tools, routing, permissions, safety, memory, tasks or factual judgement has no effect/)
   assert.doesNotMatch(prompt, /ASSISTANT\.md|USER\.md|MEMORY\.md/)
   assert.match(prompt, /# Voice interaction/)
-  assert.match(prompt, /没有新信息时不要说话/)
-  assert.match(prompt, /最终结果会通过单独的结果上下文到达/)
+  assert.match(prompt, /When there is nothing new, do not speak/)
+  assert.match(prompt, /final result of earlier work arrives through a separate result context/)
   assert.doesNotMatch(prompt, /\[COMPLETE\]/)
   assert.doesNotMatch(prompt, /get_agent_tasks|reply_agent_permission/)
   assert.match(prompt, /respond_permission/)
   assert.match(prompt, /<permission_request>/)
-  assert.match(prompt, /按 `respond_permission` 的契约处理/)
-  assert.match(prompt, /调用前不要\s*口头确认/)
-  assert.match(prompt, /不要仅凭对话历史推测当前状态/)
+  assert.match(prompt, /according to the `respond_permission` contract/)
+  assert.match(prompt, /Do not confirm out loud before the call/)
+  assert.match(prompt, /do not infer the current state from conversation history alone/)
   assert.doesNotMatch(prompt, /<active_work>/)
   const memory = REALTIME_PROVIDERS.qwen
     .buildSession({ configured: false, agentContext: { frontend: { capabilities: ['memory'] } } })
@@ -1125,15 +1133,15 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
     ['user', 'memory', 'all'],
   )
   assert.doesNotMatch(memory.function.description, /ASSISTANT\.md|USER\.md|MEMORY\.md/)
-  assert.match(memory.function.description, /长期个性化偏好与稳定事实/)
+  assert.match(memory.function.description, /long-term personalisation preferences and stable facts/)
   assert.doesNotMatch(memory.function.description, /座舱|车控|导航|闪购|张彬彬/)
-  assert.match(memory.function.parameters.properties.document.description, /user 保存称呼/)
-  assert.match(memory.function.parameters.properties.document.description, /memory 保存[\s\S]*长期事实/)
+  assert.match(memory.function.parameters.properties.document.description, /user stores interaction preferences such as the form of address/)
+  assert.match(memory.function.parameters.properties.document.description, /memory stores the long-term facts/)
   assert.match(memory.function.parameters.properties.action.description, /read[\s\S]*append[\s\S]*replace/)
-  assert.match(prompt, /自我介绍、陈述稳定个人事实[\s\S]*必须调用 `memory`/)
-  assert.match(prompt, /多项需要持久化的信息时必须全部处理/)
-  assert.match(memory.function.description, /不确定要修改的旧内容时先读取/)
-  assert.match(memory.function.parameters.properties.action.description, /append 新增一项.*replace.*一项/)
+  assert.match(prompt, /introduces\s+themselves or states a stable personal fact[\s\S]*you must call `memory`/)
+  assert.match(prompt, /several pieces of information that must be kept[\s\S]*handle all of them/)
+  assert.match(memory.function.description, /When you are unsure what old content to change, read first/)
+  assert.match(memory.function.parameters.properties.action.description, /append adds one item.*replace changes or deletes one item/)
   assert.deepEqual(memory.function.parameters.required, ['action'])
   assert.deepEqual(
     Object.keys(memory.function.parameters.properties),
@@ -1151,8 +1159,8 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
     notes.function.parameters.properties.action.enum,
     ['lists', 'show', 'add', 'remove', 'clear', 'drop'],
   )
-  assert.match(notes.function.description, /清空或删除整个清单须由用户明确要求/)
-  assert.match(notes.function.parameters.properties.action.description, /clear[\s\S]*保留清单[\s\S]*drop 删除整个清单/)
+  assert.match(notes.function.description, /Clearing or deleting a whole list needs an explicit request from the user/)
+  assert.match(notes.function.parameters.properties.action.description, /clear[\s\S]*keeps the list[\s\S]*drop deletes the whole list/)
   assert.deepEqual(notes.function.parameters.required, ['action'])
 
   const status = REALTIME_PROVIDERS.qwen
@@ -1162,18 +1170,18 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
     status.function.parameters.properties.list_all.type,
     'boolean',
   )
-  assert.match(status.function.description, /工作、定时任务或提醒/)
-  assert.match(status.function.parameters.properties.list_all.description, /当前用户[\s\S]*其他会话/)
+  assert.match(status.function.description, /work, a scheduled task or a reminder/)
+  assert.match(status.function.parameters.properties.list_all.description, /current user[\s\S]*other sessions/)
   const cancel = REALTIME_PROVIDERS.qwen
     .buildSession({ configured: false })
     .tools.find(tool => tool.function.name === 'cancel_agent_task')
-  assert.match(cancel.function.description, /定时任务或提醒/)
-  assert.match(prompt, /先查询工作列表，再使用返回的准确 ID 取消/)
+  assert.match(cancel.function.description, /scheduled task or a reminder/)
+  assert.match(prompt, /list the work first, then cancel with the exact returned ID/)
   assert.match(cancel.function.parameters.properties.task_id.description, /task_id/)
   assert.equal(cancel.function.parameters.properties.all.type, 'boolean')
   assert.match(
     cancel.function.parameters.properties.all.description,
-    /取消当前会话中的全部工作/,
+    /cancel all work, scheduled tasks and reminders in the current session/,
   )
   const permission = REALTIME_PROVIDERS.qwen.buildPermissionInjection({
     id: 'permission-one',
@@ -1184,10 +1192,10 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
   assert.match(permissionText, /permission_id=permission-one/)
   assert.match(permissionText, /task_id=task_42/)
   assert.doesNotMatch(permissionText, /authorization_id/)
-  assert.match(permission.response.instructions, /自然、简短地说明待执行的工作/)
-  assert.match(permission.response.instructions, /是否同意授权/)
+  assert.match(permission.response.instructions, /Explain the work that is about to run in short, natural words/)
+  assert.match(permission.response.instructions, /whether to allow this task and its follow-up actions/)
   assert.doesNotMatch(permission.response.instructions, /用一句完整的话/)
-  assert.match(permission.response.instructions, /不要提供或要求复述固定口令/)
+  assert.match(permission.response.instructions, /do not offer or require a fixed phrase/)
   assert.doesNotMatch(permission.response.instructions, /后续权限会自动允许/)
   assert.doesNotMatch(permission.response.instructions, /必须明确告诉用户/)
 })
@@ -1319,7 +1327,7 @@ for (const [providerName, createFrontend] of [
     const originalHistory = [
       '<recent_conversation>',
       ...recentMessages.map(message => (
-        `${message.role === 'user' ? '用户' : '助手'}: ${message.content}`
+        `${message.role === 'user' ? 'user' : 'assistant'}: ${message.content}`
       )),
       '</recent_conversation>',
     ].join('\n')
@@ -1667,7 +1675,7 @@ test('injects a completed work result into Qwen conversation with tools disabled
   assert.equal(sent[1].response.conversation, undefined)
   assert.equal(sent[1].response.tool_choice, 'none')
   assert.deepEqual(sent[1].response.modalities, ['text', 'audio'])
-  assert.match(sent[1].response.instructions, /结合当前对话自然回应/)
+  assert.match(sent[1].response.instructions, /answer naturally in the current conversation/)
   assert.doesNotMatch(sent[1].response.instructions, /最多两三个|先结论/)
 
   frontend.handleLifecycle({

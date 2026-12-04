@@ -24,9 +24,9 @@ test('formats only final work results for realtime presentation', () => {
     status: 'completed',
     result: '图片已生成',
   }])
-  assert.match(text, /^以下是你先前异步执行工作的最终更新/u)
+  assert.match(text, /^The text below is the final update on work you ran asynchronously earlier/u)
   assert.match(text, /task_id: task_1/)
-  assert.match(text, /工作: 生成图片/)
+  assert.match(text, /work: 生成图片/)
   assert.doesNotMatch(text, /original_request:/)
   assert.match(text, /图片已生成/)
   assert.doesNotMatch(text, /permission|lifecycle|session/i)
@@ -45,7 +45,7 @@ test('passes backend-provided error content through for realtime interpretation'
     result: backendResult,
   }])
 
-  assert.match(text, /^以下是你先前异步执行工作的最终更新/u)
+  assert.match(text, /^The text below is the final update on work you ran asynchronously earlier/u)
   assert.match(text, /Provider\.InternalError/)
   assert.match(text, /backend supplied detail/)
 })
@@ -156,7 +156,7 @@ test('delivers due reminders as registered Gateway system events', async () => {
 
   assert.match(calls[0][0], /^<gateway_system_event type="reminder\.due">/u)
   assert.match(calls[0][0], /<content>吃药<\/content>/u)
-  assert.doesNotMatch(calls[0][0], /task-reminder-1|series-reminder-1|异步执行工作/u)
+  assert.doesNotMatch(calls[0][0], /task-reminder-1|series-reminder-1|ran asynchronously/u)
   assert.equal(calls[0][1], 'gateway-system-event')
   assert.deepEqual(calls[0][2], {
     turnId: 'gateway-reminder-turn',
@@ -165,7 +165,7 @@ test('delivers due reminders as registered Gateway system events', async () => {
     seriesId: 'series-reminder-1',
     eventName: 'reminder.due',
   })
-  assert.match(calls[0][3].instructions, /已经到期的提醒/u)
+  assert.match(calls[0][3].instructions, /reminder that came due/u)
   manager.close()
 })
 

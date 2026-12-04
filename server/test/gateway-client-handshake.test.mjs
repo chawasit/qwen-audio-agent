@@ -266,7 +266,7 @@ test('recovers the client and excludes only the content-safety rejected turn', a
   )
   await waitUntil(() => frontends[1].frontend.deliveries.length === 1)
   const [recovery] = frontends[1].frontend.deliveries
-  assert.match(recovery.text, /上一轮内容无法回复，请换个话题/u)
+  assert.match(recovery.text, /The last turn could not be answered\. Move to another topic\./u)
   assert.equal(recovery.origin, 'gateway-system-event')
   assert.equal(recovery.context.eventName, 'realtime.content_rejected')
   assert.equal(recovery.deliveryOptions.route, 'respond')
