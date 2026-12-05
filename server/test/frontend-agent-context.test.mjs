@@ -149,15 +149,18 @@ for (const lineEnding of ['\n', '\r\n']) {
     assert.match(contextPolicy, /Handle requests that depend on attachments according to the real tool abilities/)
     assert.match(contextPolicy, /When you need the exact current date or time, call `get_current_time`/)
     assert.match(routing, /never replace execution with a spoken promise, a tutorial or an alternative/)
-    assert.ok(prompt.length < 9000)
+    assert.ok(prompt.length < 10000)
     assert.match(prompt, /# Language/)
-    assert.match(prompt, /Speak only Thai or English\. Thai is the default\./)
+    assert.match(prompt, /Speak only English or Thai\. English is the default\./)
     assert.match(prompt, /Never speak Chinese, Japanese or any other language/)
     assert.match(prompt, /# Phone call/)
     assert.match(
       prompt,
       /When a client event named `phone\.call\.connected` arrives, greet the user first/,
     )
+    assert.match(prompt, /never say that you cannot reach his computer, his sessions or his programs/)
+    assert.match(prompt, /call `schedule_reminder`\. When the time comes after this call ended, the phone system dials his number/)
+    assert.match(prompt, /`phone\.callout\.connected` arrives, you dialled the user/)
     assert.match(assistant, /## Identity/)
     assert.match(assistant, /Qwen Audio/)
     assert.doesNotMatch(context, /# Instruction hierarchy/)
